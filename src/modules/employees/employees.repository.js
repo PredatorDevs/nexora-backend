@@ -1,3 +1,5 @@
+import { activeTransferStatuses } from '../inventory-transfers/inventory-transfers.repository.js';
+
 export const employeeSelect = {
   id: true, companyId: true, code: true, firstNames: true, lastNames: true,
   dui: true, email: true, phone: true, jobTitle: true, branchId: true,
@@ -43,6 +45,11 @@ export function createEmployeesRepository(prisma) {
         dui ? client.employee.findFirst({ where: { companyId, dui, ...not }, select: { id: true, code: true } }) : null,
         membershipId ? client.employee.findFirst({ where: { companyId, membershipId, ...not }, select: { id: true, code: true } }) : null,
       ]).then(([duiOwner, membershipOwner]) => ({ duiOwner, membershipOwner }));
+    },
+    countActiveTransfersAsDriver(companyId, employeeId, client = prisma) {
+      return client.inventoryTransfer.count({
+        where: { companyId, driverEmployeeId: employeeId, status: { in: [...activeTransferStatuses] } },
+      });
     },
     countActiveVehiclesResponsible(companyId, employeeId, client = prisma) {
       return client.vehicle.count({ where: { companyId, responsibleEmployeeId: employeeId, isActive: true } });

@@ -18,6 +18,7 @@ describe('employees service', () => {
       findMembership: vi.fn().mockResolvedValue({ id: 5, status: 'ACTIVE' }),
       findConflicts: vi.fn().mockResolvedValue({ duiOwner: null, membershipOwner: null }),
       countActiveVehiclesResponsible: vi.fn().mockResolvedValue(0),
+      countActiveTransfersAsDriver: vi.fn().mockResolvedValue(0),
       find: vi.fn().mockResolvedValue(stored()),
       create: vi.fn().mockImplementation(async (companyId, data) => stored(data)),
       update: vi.fn().mockImplementation(async () => stored({ isActive: false })),

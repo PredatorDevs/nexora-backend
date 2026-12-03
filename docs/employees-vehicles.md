@@ -50,7 +50,7 @@ desactivar el vehículo sincroniza `is_active` en sus dos ubicaciones.
 - **RN-EMP-002**: un conductor es asignable solo si está activo, es conductor y su licencia vence en la fecha de la operación o después. Implementado en `driverAvailabilityError(employee, date)` (`employees.service.js`) para uso de traslados y entregas.
 - **RN-EMP-003**: no hay borrado; se desactiva.
 - Decisión Nexora: no se desactiva un empleado responsable de vehículos activos (primero se reasigna el responsable).
-- No se desactiva un vehículo con existencias en tránsito, traslados o entregas activos, ni se cambia su almacén base con mercancía en tránsito o traslados activos. `countActiveUsage` devuelve ceros hasta que la Etapa 3 (tránsito y traslados) y la Etapa 8 (entregas) aporten los datos.
+- No se desactiva un vehículo con existencias en tránsito, traslados o entregas activos, ni se cambia su almacén base con mercancía en tránsito o traslados activos. `countActiveUsage` cuenta existencias en tránsito y traslados activos; las entregas se sumarán en la Etapa 8. Tampoco se desactiva un empleado que conduce un traslado activo.
 - Los recursos de otra empresa responden `404`. Actualizaciones con `expectedUpdatedAt` → `409 STALE_WRITE`.
 
 ## Endpoints

@@ -1,3 +1,5 @@
+import { activeTransferStatuses } from '../inventory-transfers/inventory-transfers.repository.js';
+
 const select = {
   id: true, companyId: true, code: true, plate: true, brand: true, model: true, year: true,
   vehicleType: true, capacityKg: true, responsibleEmployeeId: true, baseWarehouseId: true,
@@ -45,12 +47,19 @@ export function createVehiclesRepository(prisma) {
       });
     },
     /**
-     * Uso activo que impide desactivar el vehículo (ERS v1.1 §6.10.3).
-     * Etapa 1: aún no hay saldos en ubicaciones de vehículo ni traslados con vehículo;
-     * la Etapa 3 añade existencias en tránsito y traslados activos, la Etapa 8 entregas.
+     * Uso activo que impide desactivar el vehículo o cambiar su base (ERS v1.1 §6.10.3).
+     * Las entregas de ventas se suman en la Etapa 8.
      */
-    async countActiveUsage() {
-      return { inTransitStock: 0, activeTransfers: 0, activeDeliveries: 0 };
+    async countActiveUsage(companyId, vehicleId, client = prisma) {
+      const [inTransitStock, activeTransfers] = await Promise.all([
+        client.inventoryLocationDetail.count({
+          where: { companyId, quantity: { gt: 0 }, inventoryLocation: { vehicleLocation: { vehicleId } } },
+        }),
+        client.inventoryTransfer.count({
+          where: { companyId, vehicleId, status: { in: [...activeTransferStatuses] } },
+        }),
+      ]);
+      return { inTransitStock, activeTransfers, activeDeliveries: 0 };
     },
     async create(companyId, data, client = prisma) {
       const vehicle = await client.vehicle.create({ data: { companyId, ...data }, select: { id: true } });

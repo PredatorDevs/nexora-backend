@@ -36,7 +36,7 @@ describe('ubicaciones de inventario unificadas (Etapa 2)', () => {
 
   it('mantiene la forma de respuesta previa con location y locationId', () => {
     expect(flattenLocation({ id: 1, inventoryLocation: { id: 90, location: { id: 21, code: 'A-1' } } }))
-      .toEqual({ id: 1, inventoryLocationId: 90, locationId: 21, location: { id: 21, code: 'A-1' } });
+      .toEqual({ id: 1, inventoryLocationId: 90, locationType: null, locationId: 21, location: { id: 21, code: 'A-1' }, vehicle: null });
     expect(flattenLocation(null)).toBeNull();
   });
 

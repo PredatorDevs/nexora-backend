@@ -22,8 +22,8 @@ El corte actual incluye:
 - ajustes autorizados y reversión de sus movimientos, descritos en
   `docs/inventory-adjustments.md`.
 
-Las ventas, devoluciones y la ubicación de tránsito mediante vehículos todavía
-no forman parte del flujo operativo disponible.
+Los traslados usan la ubicación de tránsito del vehículo (v1.1). Las ventas y
+devoluciones todavía no forman parte del flujo operativo disponible.
 
 ## Modelo de datos
 
@@ -109,7 +109,8 @@ nuevo valor = valor anterior + costo total de la entrada
 nuevo promedio = nuevo valor / nueva cantidad
 ```
 
-Los traslados internos no modifican estos valores.
+Los traslados no modifican estos valores, salvo la baja de una discrepancia
+resuelta, que es una salida (`ADJUSTMENT_OUT`).
 
 ### `inventory_label_prints`
 
@@ -195,11 +196,12 @@ La API valida permisos independientemente de la visibilidad del menú.
 - La ubicación inicial pertenece al almacén de la recepción.
 - El Kardex se agrega; no se modifica ni elimina.
 - Saldos, movimiento y costo promedio se actualizan en una transacción.
-- Los traslados no recalculan el costo promedio.
+- Los traslados no recalculan el costo promedio (excepto la baja de discrepancias).
+- La consulta de existencias solo muestra ubicaciones de almacén; lo que está en
+  vehículos se consulta en `GET /inventory-transfers/transit`.
 
 ## Pendientes de la v1.0
 
-- ubicación tipo vehículo para mercancía en tránsito;
 - integración con salidas de venta y devoluciones aceptadas;
 - conciliación administrativa asistida entre saldos y Kardex.
 

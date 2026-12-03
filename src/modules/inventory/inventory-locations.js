@@ -44,12 +44,18 @@ export function flattenLocation(item) {
   return {
     ...rest,
     inventoryLocationId: inventoryLocation?.id ?? null,
+    locationType: inventoryLocation?.locationType ?? null,
     locationId: inventoryLocation?.location?.id ?? null,
     location: inventoryLocation?.location ?? null,
+    /** Vehículo cuando la ubicación es de tránsito (VEHICLE). */
+    vehicle: inventoryLocation?.vehicleLocation?.vehicle ?? null,
   };
 }
 
 /** `select` de la relación con la ubicación física anidada. */
 export const inventoryLocationSelect = (locationSelect) => ({
-  select: { id: true, locationType: true, location: { select: locationSelect } },
+  select: {
+    id: true, locationType: true, location: { select: locationSelect },
+    vehicleLocation: { select: { vehicle: { select: { id: true, code: true, plate: true } } } },
+  },
 });

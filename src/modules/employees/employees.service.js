@@ -113,6 +113,9 @@ export function createEmployeesService({ repository, entityChangeService, runInT
           const vehicles = await repository.countActiveVehiclesResponsible(companyId, id, client);
           if (vehicles > 0)
             throw conflict(`El empleado es responsable de ${vehicles} vehículo(s) activo(s). Reasigna el responsable antes de desactivarlo.`);
+          const transfers = await repository.countActiveTransfersAsDriver(companyId, id, client);
+          if (transfers > 0)
+            throw conflict(`El empleado conduce ${transfers} traslado(s) activo(s). Ciérralos o cancélalos antes de desactivarlo.`);
         }
         const updated = await repository.update(companyId, id, new Date(expectedUpdatedAt), { isActive }, client);
         if (!updated) throw concurrencyConflict('employee', existing.updatedAt);

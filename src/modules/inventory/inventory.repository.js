@@ -33,13 +33,15 @@ export function createInventoryRepository(prisma) {
         companyId, quantity: { gt: 0 },
         ...(query.lotId ? { inventoryLotId: query.lotId } : {}),
         ...(query.productId ? { inventoryLot: { productId: query.productId } } : {}),
-        ...((query.locationId || query.warehouseId || query.branchId) ? { inventoryLocation: {
+        // Existencias disponibles: solo ubicaciones de almacén; el tránsito se consulta aparte.
+        inventoryLocation: {
+          locationType: 'WAREHOUSE',
           ...(query.locationId ? { locationId: query.locationId } : {}),
           ...((query.warehouseId || query.branchId) ? { location: {
             ...(query.warehouseId ? { warehouseId: query.warehouseId } : {}),
             ...(query.branchId ? { warehouse: { branchId: query.branchId } } : {}),
           } } : {}),
-        } } : {}),
+        },
         ...(query.search ? { OR: [
           { inventoryLot: { code: { contains: query.search } } },
           { inventoryLot: { product: { internalCode: { contains: query.search } } } },
