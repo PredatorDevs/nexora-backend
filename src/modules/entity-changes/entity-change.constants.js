@@ -36,6 +36,7 @@ export const entityTypes = Object.freeze({
   pointOfSale: 'point_of_sale',
   documentSequence: 'document_sequence',
   salesQuotation: 'sales_quotation',
+  sale: 'sale',
   supplier: 'supplier',
   supplierContact: 'supplier_contact',
   brand: 'brand',

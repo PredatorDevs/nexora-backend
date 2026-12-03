@@ -179,6 +179,13 @@ export const permissionCodes = Object.freeze([
   'sales_quotations.cancel',
   'sales_quotations.convert',
   'sales.override_price',
+  'sales.read',
+  'sales.create',
+  'sales.confirm',
+  'sales.deliver',
+  'sales.cancel',
+  'sales.void',
+  'sales.view_costs',
 ]);
 
 export const companyPermissionCodes = Object.freeze([
@@ -343,6 +350,13 @@ export const companyPermissionCodes = Object.freeze([
   'sales_quotations.cancel',
   'sales_quotations.convert',
   'sales.override_price',
+  'sales.read',
+  'sales.create',
+  'sales.confirm',
+  'sales.deliver',
+  'sales.cancel',
+  'sales.void',
+  'sales.view_costs',
 ]);
 
 const companyPermissions = new Set(companyPermissionCodes);
@@ -496,6 +510,11 @@ export const companyRoleTemplates = Object.freeze([
       'points_of_sale.read',
       'sales_settings.read',
       'sales_quotations.read',
+      'sales.read',
+      'sales.create',
+      'sales.confirm',
+      'sales.deliver',
+      'sales.cancel',
       'sales_quotations.create',
       'sales_quotations.update',
       'sales_quotations.issue',
@@ -548,6 +567,7 @@ export const companyRoleTemplates = Object.freeze([
       'points_of_sale.read',
       'sales_settings.read',
       'sales_quotations.read',
+      'sales.read',
     ],
   },
 ]);

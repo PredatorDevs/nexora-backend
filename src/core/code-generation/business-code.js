@@ -26,6 +26,8 @@ export const businessCodeEntities = Object.freeze({
   priceList: 'price_list',
   pointOfSale: 'point_of_sale',
   salesQuotation: 'sales_quotation',
+  sale: 'sale',
+  saleDelivery: 'sale_delivery',
 });
 
 const definitions = Object.freeze({
@@ -56,6 +58,8 @@ const definitions = Object.freeze({
   [businessCodeEntities.priceList]: { prefix: 'LP', scope: 'company' },
   [businessCodeEntities.pointOfSale]: { prefix: 'PV', scope: 'company' },
   [businessCodeEntities.salesQuotation]: { prefix: 'CV', scope: 'company' },
+  [businessCodeEntities.sale]: { prefix: 'V', scope: 'company' },
+  [businessCodeEntities.saleDelivery]: { prefix: 'ENT', scope: 'company' },
 });
 
 export async function generateBusinessCode(

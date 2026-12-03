@@ -15,7 +15,7 @@ Migración: `20261209000000_sales_quotations`. Módulos: `src/modules/sales-quot
 
 `DRAFT → ISSUED → ACCEPTED`, `ISSUED/ACCEPTED → REJECTED` (motivo), `DRAFT/ISSUED/ACCEPTED → CANCELLED` (motivo).
 `ISSUED/ACCEPTED → EXPIRED` ocurre automáticamente al listar o consultar, cuando `valid_until` ya pasó según la fecha de El Salvador (RN-VEN-015).
-`CONVERTED` se reserva para la Etapa 8. Solo los borradores se editan; todas las transiciones usan `expectedUpdatedAt`.
+`CONVERTED` se asigna al convertir la cotización en venta (Etapa 8, ver `docs/sales.md`). Solo los borradores se editan; todas las transiciones usan `expectedUpdatedAt`.
 
 ## Reglas
 
@@ -46,6 +46,6 @@ Migración: `20261209000000_sales_quotations`. Módulos: `src/modules/sales-quot
 | PATCH | `/:id` | `sales_quotations.update` |
 | POST | `/:id/issue`, `/:id/accept`, `/:id/reject`, `/:id/cancel` | `sales_quotations.issue`, `.accept`, `.reject`, `.cancel` |
 
-`sales_quotations.convert` se usará en la Etapa 8. Las plantillas OPERADOR reciben todos los permisos de cotización excepto `sales.override_price`; SOLO LECTURA recibe `read`.
+`sales_quotations.convert` habilita `POST /api/v1/sales/from-quotation/:id`. Las plantillas OPERADOR reciben todos los permisos de cotización excepto `sales.override_price`; SOLO LECTURA recibe `read`.
 
 El PDF (pdfmake) incluye el desglose fiscal y el monto en letras ("CIENTO VEINTITRÉS 45/100 DÓLARES").

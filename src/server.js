@@ -59,6 +59,8 @@ import { createPointsOfSaleService } from './modules/sales-config/points-of-sale
 import { createSalesCatalogRepository } from './modules/sales-shared/sales-catalog.repository.js';
 import { createSalesQuotationsRepository } from './modules/sales-quotations/sales-quotations.repository.js';
 import { createSalesQuotationsService } from './modules/sales-quotations/sales-quotations.service.js';
+import { createSalesRepository } from './modules/sales/sales.repository.js';
+import { createSalesService } from './modules/sales/sales.service.js';
 import { createVehiclesRepository } from './modules/vehicles/vehicles.repository.js';
 import { createVehiclesService } from './modules/vehicles/vehicles.service.js';
 import { createLocationsRepository } from './modules/locations/locations.repository.js';
@@ -211,9 +213,18 @@ const priceListsService = createPriceListsService({
   runInTransaction,
 });
 const salesSettingsService = createSalesSettingsService({ prisma, entityChangeService, runInTransaction });
+const salesCatalogRepository = createSalesCatalogRepository(prisma);
+const salesQuotationsRepository = createSalesQuotationsRepository(prisma);
+const salesService = createSalesService({
+  repository: createSalesRepository(prisma),
+  catalogRepository: salesCatalogRepository,
+  quotationsRepository: salesQuotationsRepository,
+  entityChangeService,
+  runInTransaction,
+});
 const salesQuotationsService = createSalesQuotationsService({
-  repository: createSalesQuotationsRepository(prisma),
-  catalogRepository: createSalesCatalogRepository(prisma),
+  repository: salesQuotationsRepository,
+  catalogRepository: salesCatalogRepository,
   entityChangeService,
   runInTransaction,
 });
@@ -352,6 +363,7 @@ const app = createApp({
     salesSettings: salesSettingsService,
     pointsOfSale: pointsOfSaleService,
     salesQuotations: salesQuotationsService,
+    sales: salesService,
     locations: locationsService,
     suppliers: suppliersService,
     brands: brandsService,

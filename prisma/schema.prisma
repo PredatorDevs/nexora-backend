@@ -327,6 +327,12 @@ model User {
   salesQuotationsAccepted          SalesQuotation[]                 @relation("SalesQuotationAcceptedBy")
   salesQuotationsRejected          SalesQuotation[]                 @relation("SalesQuotationRejectedBy")
   salesQuotationsCancelled         SalesQuotation[]                 @relation("SalesQuotationCancelledBy")
+  createdSales                     Sale[]                           @relation("SaleCreatedBy")
+  confirmedSales                   Sale[]                           @relation("SaleConfirmedBy")
+  cancelledSales                   Sale[]                           @relation("SaleCancelledBy")
+  voidedSales                      Sale[]                           @relation("SaleVoidedBy")
+  receivedSalePayments             SalePayment[]                    @relation("SalePaymentReceivedBy")
+  createdSaleDeliveries            SaleDelivery[]                   @relation("SaleDeliveryCreatedBy")
 
   @@index([status], map: "users_status_idx")
   @@map("users")
@@ -673,6 +679,11 @@ model Company {
   documentSequences                     DocumentSequence[]
   salesQuotations                       SalesQuotation[]
   salesQuotationDetails                 SalesQuotationDetail[]
+  sales                                 Sale[]
+  saleDetails                           SaleDetail[]
+  salePayments                          SalePayment[]
+  saleDeliveries                        SaleDelivery[]
+  saleDeliveryDetails                   SaleDeliveryDetail[]
 
   @@index([status, legalName], map: "companies_status_legal_name_idx")
   @@index([countryId], map: "companies_country_id_idx")
@@ -705,6 +716,7 @@ model ProductUnit {
   inventoryLotsReceived    InventoryLot[]            @relation("InventoryLotReceivedUnit")
   inventoryLotsStock       InventoryLot[]            @relation("InventoryLotStockUnit")
   salesQuotationDetails    SalesQuotationDetail[]
+  saleDetails              SaleDetail[]
 
   @@unique([companyId, code], map: "product_units_company_code_key")
   @@unique([companyId, type, name], map: "product_units_company_type_name_key")
@@ -795,6 +807,7 @@ model Product {
   inventoryCostAverages    InventoryCostAverage[]
   prices                   ProductPrice[]
   salesQuotationDetails    SalesQuotationDetail[]
+  saleDetails              SaleDetail[]
 
   @@unique([uuid], map: "products_uuid_key")
   @@unique([companyId, internalCode], map: "products_company_internal_code_key")
@@ -866,6 +879,7 @@ model Branch {
   employees                 Employee[]
   pointsOfSale              PointOfSale[]
   salesQuotations           SalesQuotation[]
+  sales                     Sale[]
 
   @@unique([companyId, code], map: "branches_company_code_key")
   @@unique([companyId, name], map: "branches_company_name_key")
@@ -924,6 +938,7 @@ model Warehouse {
   baseVehicles                  Vehicle[]
   vehicleLocations              VehicleLocation[]
   pointsOfSale                  PointOfSale[]
+  saleDeliveries                SaleDelivery[]
 
   @@unique([companyId, code], map: "warehouses_company_code_key")
   @@unique([companyId, branchId, name], map: "warehouses_company_branch_name_key")
@@ -1759,6 +1774,7 @@ model InventoryLot {
   labelPrints                InventoryLabelPrint[]
   inventoryTransferDetails   InventoryTransferDetail[]
   inventoryAdjustmentDetails InventoryAdjustmentDetail[]
+  saleDeliveryDetails        SaleDeliveryDetail[]
 
   @@unique([uuid], map: "inventory_lots_uuid_key")
   @@unique([companyId, code], map: "inventory_lots_company_code_key")
@@ -1817,6 +1833,7 @@ model InventoryMovement {
   confirmedBy          User                   @relation("InventoryMovementConfirmedBy", fields: [confirmedByUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   reversalOf           InventoryMovement?     @relation("InventoryMovementReversal", fields: [reversalOfMovementId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   reversals            InventoryMovement[]    @relation("InventoryMovementReversal")
+  saleDeliveryDetails  SaleDeliveryDetail[]
 
   @@unique([uuid], map: "inventory_movements_uuid_key")
   @@unique([reversalOfMovementId], map: "inventory_movements_reversal_unique")
@@ -2235,6 +2252,8 @@ model Employee {
   responsibleVehicles    Vehicle[]
   drivenTransfers        InventoryTransfer[]
   salesQuotations        SalesQuotation[]
+  soldSales              Sale[]              @relation("SaleSeller")
+  drivenSaleDeliveries   SaleDelivery[]      @relation("SaleDeliveryDriver")
 
   @@unique([companyId, code], map: "employees_company_code_key")
   @@unique([companyId, dui], map: "employees_company_dui_key")
@@ -2267,6 +2286,7 @@ model Vehicle {
   baseWarehouse         Warehouse           @relation(fields: [baseWarehouseId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
   vehicleLocation       VehicleLocation?
   inventoryTransfers    InventoryTransfer[]
+  saleDeliveries        SaleDelivery[]
 
   @@unique([companyId, code], map: "vehicles_company_code_key")
   @@unique([companyId, plate], map: "vehicles_company_plate_key")
@@ -2301,19 +2321,20 @@ model VehicleLocation {
 /// Exactamente una referencia: locationId (WAREHOUSE) o vehicleLocationId (VEHICLE),
 /// garantizado por un CHECK en la migración. Cada `location` tiene su fila WAREHOUSE (Etapa 2).
 model InventoryLocation {
-  id                Int                       @id @default(autoincrement()) @db.UnsignedInt
-  companyId         Int                       @map("company_id") @db.UnsignedInt
-  locationType      InventoryLocationType     @map("location_type")
-  locationId        Int?                      @map("location_id") @db.UnsignedInt
-  vehicleLocationId Int?                      @map("vehicle_location_id") @db.UnsignedInt
-  isActive          Boolean                   @default(true) @map("is_active")
-  createdAt         DateTime                  @default(now()) @map("created_at") @db.DateTime(3)
-  updatedAt         DateTime                  @updatedAt @map("updated_at") @db.DateTime(3)
-  company           Company                   @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  location          Location?                 @relation(fields: [locationId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
-  vehicleLocation   VehicleLocation?          @relation(fields: [vehicleLocationId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
-  balances          InventoryLocationDetail[]
-  movements         InventoryMovement[]
+  id                  Int                       @id @default(autoincrement()) @db.UnsignedInt
+  companyId           Int                       @map("company_id") @db.UnsignedInt
+  locationType        InventoryLocationType     @map("location_type")
+  locationId          Int?                      @map("location_id") @db.UnsignedInt
+  vehicleLocationId   Int?                      @map("vehicle_location_id") @db.UnsignedInt
+  isActive            Boolean                   @default(true) @map("is_active")
+  createdAt           DateTime                  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt           DateTime                  @updatedAt @map("updated_at") @db.DateTime(3)
+  company             Company                   @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  location            Location?                 @relation(fields: [locationId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
+  vehicleLocation     VehicleLocation?          @relation(fields: [vehicleLocationId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
+  balances            InventoryLocationDetail[]
+  movements           InventoryMovement[]
+  saleDeliveryDetails SaleDeliveryDetail[]
 
   @@unique([locationId, companyId], map: "inventory_locations_location_company_key")
   @@unique([vehicleLocationId, companyId], map: "inventory_locations_vehicle_location_company_key")
@@ -2402,6 +2423,7 @@ model Customer {
   priceListId             Int?                  @map("price_list_id") @db.UnsignedInt
   priceList               PriceList?            @relation(fields: [priceListId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
   salesQuotations         SalesQuotation[]
+  sales                   Sale[]
 
   @@unique([companyId, code], map: "customers_company_code_key")
   @@unique([companyId, documentType, documentNumber], map: "customers_company_document_key")
@@ -2464,6 +2486,7 @@ model PriceList {
   productPrices   ProductPrice[]
   customers       Customer[]
   salesQuotations SalesQuotation[]
+  sales           Sale[]
 
   @@unique([companyId, code], map: "price_lists_company_code_key")
   @@unique([companyId, name], map: "price_lists_company_name_key")
@@ -2561,6 +2584,7 @@ model PointOfSale {
   branch              Branch             @relation(fields: [branchId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
   defaultWarehouse    Warehouse          @relation(fields: [defaultWarehouseId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
   documentSequences   DocumentSequence[]
+  sales               Sale[]
 
   @@unique([companyId, code], map: "points_of_sale_company_code_key")
   @@unique([companyId, mhEstablishmentCode, mhPointOfSaleCode], map: "points_of_sale_company_mh_codes_key")
@@ -2658,6 +2682,8 @@ model SalesQuotation {
   rejectedBy           User?                  @relation("SalesQuotationRejectedBy", fields: [rejectedByUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   cancelledBy          User?                  @relation("SalesQuotationCancelledBy", fields: [cancelledByUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   details              SalesQuotationDetail[]
+  sale                 Sale?                  @relation("QuotationConvertedSale", fields: [saleId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  sourcedSales         Sale[]                 @relation("SaleSourceQuotation")
 
   @@unique([companyId, code], map: "sales_quotations_company_code_key")
   @@unique([id, companyId], map: "sales_quotations_id_company_key")
@@ -2672,6 +2698,7 @@ model SalesQuotation {
   @@index([acceptedByUserId], map: "sales_quotations_accepted_by_idx")
   @@index([rejectedByUserId], map: "sales_quotations_rejected_by_idx")
   @@index([cancelledByUserId], map: "sales_quotations_cancelled_by_idx")
+  @@index([saleId, companyId], map: "sales_quotations_sale_company_idx")
   @@map("sales_quotations")
 }
 
@@ -2704,4 +2731,264 @@ model SalesQuotationDetail {
   @@index([productId, companyId], map: "sales_quotation_details_product_company_idx")
   @@index([saleUnitId, companyId], map: "sales_quotation_details_unit_company_idx")
   @@map("sales_quotation_details")
+}
+
+enum SaleStatus {
+  DRAFT
+  CONFIRMED
+  PARTIALLY_DELIVERED
+  DELIVERED
+  CANCELLED
+  VOIDED
+}
+
+enum SaleDeliveryMode {
+  IMMEDIATE
+  SCHEDULED
+}
+
+enum DteStatus {
+  NOT_TRANSMITTED
+  TRANSMITTED
+  REJECTED
+  INVALIDATED
+}
+
+enum SalePriceSource {
+  LIST
+  MANUAL
+}
+
+enum SalePaymentMethod {
+  CASH
+  DEBIT_CARD
+  CREDIT_CARD
+  CHECK
+  TRANSFER
+  ELECTRONIC_MONEY
+  OTHER
+}
+
+enum SaleDeliveryType {
+  PICKUP
+  DISPATCH
+}
+
+enum SaleDeliveryStatus {
+  CONFIRMED
+  REVERSED
+}
+
+/// ERS v1.1 §6.13.3 — venta (documento tributario). Inmutable al confirmar (RN-VEN-006).
+model Sale {
+  id                 Int               @id @default(autoincrement()) @db.UnsignedInt
+  uuid               String            @default(uuid()) @db.Char(36)
+  companyId          Int               @map("company_id") @db.UnsignedInt
+  branchId           Int               @map("branch_id") @db.UnsignedInt
+  pointOfSaleId      Int               @map("point_of_sale_id") @db.UnsignedInt
+  code               String            @db.VarChar(50)
+  documentType       SalesDocumentType @map("document_type")
+  documentNumber     BigInt?           @map("document_number") @db.UnsignedBigInt
+  dteGenerationCode  String?           @map("dte_generation_code") @db.Char(36)
+  dteControlNumber   String?           @map("dte_control_number") @db.VarChar(31)
+  dteReceptionStamp  String?           @map("dte_reception_stamp") @db.VarChar(100)
+  dteStatus          DteStatus         @default(NOT_TRANSMITTED) @map("dte_status")
+  customerId         Int               @map("customer_id") @db.UnsignedInt
+  customerSnapshot   Json?             @map("customer_snapshot")
+  receiverName       String?           @map("receiver_name") @db.VarChar(200)
+  receiverDocument   String?           @map("receiver_document") @db.VarChar(30)
+  salesQuotationId   Int?              @map("sales_quotation_id") @db.UnsignedInt
+  priceListId        Int               @map("price_list_id") @db.UnsignedInt
+  sellerEmployeeId   Int?              @map("seller_employee_id") @db.UnsignedInt
+  saleDate           DateTime?         @map("sale_date") @db.DateTime(3)
+  currencyCode       String            @default("USD") @map("currency_code") @db.Char(3)
+  paymentCondition   PaymentCondition  @default(CASH) @map("payment_condition")
+  creditDays         Int               @default(0) @map("credit_days") @db.UnsignedSmallInt
+  dueDate            DateTime?         @map("due_date") @db.Date
+  vatRate            Decimal           @map("vat_rate") @db.Decimal(7, 4)
+  subtotal           Decimal           @default(0) @db.Decimal(18, 2)
+  discountTotal      Decimal           @default(0) @map("discount_total") @db.Decimal(18, 2)
+  taxableTotal       Decimal           @default(0) @map("taxable_total") @db.Decimal(18, 2)
+  exemptTotal        Decimal           @default(0) @map("exempt_total") @db.Decimal(18, 2)
+  nonSubjectTotal    Decimal           @default(0) @map("non_subject_total") @db.Decimal(18, 2)
+  vatTotal           Decimal           @default(0) @map("vat_total") @db.Decimal(18, 2)
+  vatWithheld        Decimal           @default(0) @map("vat_withheld") @db.Decimal(18, 2)
+  vatPerceived       Decimal           @default(0) @map("vat_perceived") @db.Decimal(18, 2)
+  total              Decimal           @default(0) @db.Decimal(18, 2)
+  amountInWords      String?           @map("amount_in_words") @db.VarChar(300)
+  costTotal          Decimal           @default(0) @map("cost_total") @db.Decimal(18, 6)
+  status             SaleStatus        @default(DRAFT)
+  deliveryMode       SaleDeliveryMode  @default(IMMEDIATE) @map("delivery_mode")
+  notes              String?           @db.Text
+  voidReason         String?           @map("void_reason") @db.Text
+  cancellationReason String?           @map("cancellation_reason") @db.Text
+  createdByUserId    Int               @map("created_by_user_id") @db.UnsignedInt
+  confirmedByUserId  Int?              @map("confirmed_by_user_id") @db.UnsignedInt
+  cancelledByUserId  Int?              @map("cancelled_by_user_id") @db.UnsignedInt
+  voidedByUserId     Int?              @map("voided_by_user_id") @db.UnsignedInt
+  confirmedAt        DateTime?         @map("confirmed_at") @db.DateTime(3)
+  deliveredAt        DateTime?         @map("delivered_at") @db.DateTime(3)
+  cancelledAt        DateTime?         @map("cancelled_at") @db.DateTime(3)
+  voidedAt           DateTime?         @map("voided_at") @db.DateTime(3)
+  createdAt          DateTime          @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt          DateTime          @updatedAt @map("updated_at") @db.DateTime(3)
+  company            Company           @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  branch             Branch            @relation(fields: [branchId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  pointOfSale        PointOfSale       @relation(fields: [pointOfSaleId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  customer           Customer          @relation(fields: [customerId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  salesQuotation     SalesQuotation?   @relation("SaleSourceQuotation", fields: [salesQuotationId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  priceList          PriceList         @relation(fields: [priceListId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  seller             Employee?         @relation("SaleSeller", fields: [sellerEmployeeId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  createdBy          User              @relation("SaleCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  confirmedBy        User?             @relation("SaleConfirmedBy", fields: [confirmedByUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  cancelledBy        User?             @relation("SaleCancelledBy", fields: [cancelledByUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  voidedBy           User?             @relation("SaleVoidedBy", fields: [voidedByUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  details            SaleDetail[]
+  payments           SalePayment[]
+  deliveries         SaleDelivery[]
+  quotations         SalesQuotation[]  @relation("QuotationConvertedSale")
+
+  @@unique([uuid], map: "sales_uuid_key")
+  @@unique([companyId, code], map: "sales_company_code_key")
+  @@unique([id, companyId], map: "sales_id_company_key")
+  @@unique([pointOfSaleId, documentType, documentNumber], map: "sales_pos_document_number_key")
+  @@unique([dteGenerationCode], map: "sales_dte_generation_code_key")
+  @@unique([dteControlNumber], map: "sales_dte_control_number_key")
+  @@unique([salesQuotationId], map: "sales_sales_quotation_key")
+  @@index([companyId, status, saleDate], map: "sales_company_status_date_idx")
+  @@index([branchId, companyId], map: "sales_branch_company_idx")
+  @@index([pointOfSaleId, companyId], map: "sales_pos_company_idx")
+  @@index([customerId, companyId], map: "sales_customer_company_idx")
+  @@index([salesQuotationId, companyId], map: "sales_quotation_company_idx")
+  @@index([priceListId, companyId], map: "sales_price_list_company_idx")
+  @@index([sellerEmployeeId, companyId], map: "sales_seller_company_idx")
+  @@index([createdByUserId], map: "sales_created_by_idx")
+  @@index([confirmedByUserId], map: "sales_confirmed_by_idx")
+  @@index([cancelledByUserId], map: "sales_cancelled_by_idx")
+  @@index([voidedByUserId], map: "sales_voided_by_idx")
+  @@map("sales")
+}
+
+model SaleDetail {
+  id                Int                  @id @default(autoincrement()) @db.UnsignedInt
+  companyId         Int                  @map("company_id") @db.UnsignedInt
+  saleId            Int                  @map("sale_id") @db.UnsignedInt
+  lineNumber        Int                  @map("line_number") @db.UnsignedSmallInt
+  productId         Int                  @map("product_id") @db.UnsignedInt
+  saleUnitId        Int                  @map("sale_unit_id") @db.UnsignedInt
+  conversionFactor  Decimal              @default(1) @map("conversion_factor") @db.Decimal(18, 6)
+  description       String               @db.VarChar(255)
+  quantity          Decimal              @db.Decimal(18, 4)
+  quantityDelivered Decimal              @default(0) @map("quantity_delivered") @db.Decimal(18, 4)
+  unitPrice         Decimal              @map("unit_price") @db.Decimal(18, 6)
+  listUnitPrice     Decimal?             @map("list_unit_price") @db.Decimal(18, 6)
+  minUnitPrice      Decimal?             @map("min_unit_price") @db.Decimal(18, 6)
+  priceSource       SalePriceSource      @default(LIST) @map("price_source")
+  discountPercent   Decimal              @default(0) @map("discount_percent") @db.Decimal(7, 4)
+  discountAmount    Decimal              @default(0) @map("discount_amount") @db.Decimal(18, 6)
+  taxClassification TaxClassification    @default(TAXED) @map("tax_classification")
+  lineSubtotal      Decimal              @map("line_subtotal") @db.Decimal(18, 6)
+  vatAmount         Decimal              @default(0) @map("vat_amount") @db.Decimal(18, 6)
+  lineTotal         Decimal              @map("line_total") @db.Decimal(18, 6)
+  unitCost          Decimal              @default(0) @map("unit_cost") @db.Decimal(18, 6)
+  costTotal         Decimal              @default(0) @map("cost_total") @db.Decimal(18, 6)
+  notes             String?              @db.VarChar(500)
+  createdAt         DateTime             @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime             @updatedAt @map("updated_at") @db.DateTime(3)
+  company           Company              @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  sale              Sale                 @relation(fields: [saleId, companyId], references: [id, companyId], onDelete: Cascade, onUpdate: Cascade)
+  product           Product              @relation(fields: [productId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  saleUnit          ProductUnit          @relation(fields: [saleUnitId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  deliveryDetails   SaleDeliveryDetail[]
+
+  @@unique([saleId, lineNumber], map: "sale_details_sale_line_key")
+  @@unique([id, companyId], map: "sale_details_id_company_key")
+  @@index([saleId, companyId], map: "sale_details_sale_company_idx")
+  @@index([productId, companyId], map: "sale_details_product_company_idx")
+  @@index([saleUnitId, companyId], map: "sale_details_unit_company_idx")
+  @@map("sale_details")
+}
+
+model SalePayment {
+  id               Int               @id @default(autoincrement()) @db.UnsignedInt
+  companyId        Int               @map("company_id") @db.UnsignedInt
+  saleId           Int               @map("sale_id") @db.UnsignedInt
+  paymentMethod    SalePaymentMethod @map("payment_method")
+  mhPaymentCode    String            @map("mh_payment_code") @db.VarChar(4)
+  amount           Decimal           @db.Decimal(18, 2)
+  reference        String?           @db.VarChar(100)
+  receivedAt       DateTime          @map("received_at") @db.DateTime(3)
+  receivedByUserId Int               @map("received_by_user_id") @db.UnsignedInt
+  createdAt        DateTime          @default(now()) @map("created_at") @db.DateTime(3)
+  company          Company           @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  sale             Sale              @relation(fields: [saleId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  receivedBy       User              @relation("SalePaymentReceivedBy", fields: [receivedByUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([saleId, companyId], map: "sale_payments_sale_company_idx")
+  @@index([receivedByUserId], map: "sale_payments_received_by_idx")
+  @@map("sale_payments")
+}
+
+model SaleDelivery {
+  id                 Int                  @id @default(autoincrement()) @db.UnsignedInt
+  companyId          Int                  @map("company_id") @db.UnsignedInt
+  code               String               @db.VarChar(50)
+  saleId             Int                  @map("sale_id") @db.UnsignedInt
+  warehouseId        Int                  @map("warehouse_id") @db.UnsignedInt
+  deliveryType       SaleDeliveryType     @default(PICKUP) @map("delivery_type")
+  vehicleId          Int?                 @map("vehicle_id") @db.UnsignedInt
+  driverEmployeeId   Int?                 @map("driver_employee_id") @db.UnsignedInt
+  deliveredAt        DateTime             @map("delivered_at") @db.DateTime(3)
+  receivedByName     String?              @map("received_by_name") @db.VarChar(200)
+  receivedByDocument String?              @map("received_by_document") @db.VarChar(30)
+  status             SaleDeliveryStatus   @default(CONFIRMED)
+  costTotal          Decimal              @default(0) @map("cost_total") @db.Decimal(18, 6)
+  notes              String?              @db.VarChar(500)
+  createdByUserId    Int                  @map("created_by_user_id") @db.UnsignedInt
+  reversedAt         DateTime?            @map("reversed_at") @db.DateTime(3)
+  createdAt          DateTime             @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt          DateTime             @updatedAt @map("updated_at") @db.DateTime(3)
+  company            Company              @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  sale               Sale                 @relation(fields: [saleId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  warehouse          Warehouse            @relation(fields: [warehouseId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  vehicle            Vehicle?             @relation(fields: [vehicleId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  driver             Employee?            @relation("SaleDeliveryDriver", fields: [driverEmployeeId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  createdBy          User                 @relation("SaleDeliveryCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  details            SaleDeliveryDetail[]
+
+  @@unique([companyId, code], map: "sale_deliveries_company_code_key")
+  @@unique([id, companyId], map: "sale_deliveries_id_company_key")
+  @@index([saleId, companyId], map: "sale_deliveries_sale_company_idx")
+  @@index([warehouseId, companyId], map: "sale_deliveries_warehouse_company_idx")
+  @@index([vehicleId, companyId], map: "sale_deliveries_vehicle_company_idx")
+  @@index([driverEmployeeId, companyId], map: "sale_deliveries_driver_company_idx")
+  @@index([createdByUserId], map: "sale_deliveries_created_by_idx")
+  @@map("sale_deliveries")
+}
+
+model SaleDeliveryDetail {
+  id                  Int               @id @default(autoincrement()) @db.UnsignedInt
+  companyId           Int               @map("company_id") @db.UnsignedInt
+  saleDeliveryId      Int               @map("sale_delivery_id") @db.UnsignedInt
+  saleDetailId        Int               @map("sale_detail_id") @db.UnsignedInt
+  inventoryLotId      Int               @map("inventory_lot_id") @db.UnsignedInt
+  inventoryLocationId Int               @map("inventory_location_id") @db.UnsignedInt
+  quantity            Decimal           @db.Decimal(18, 4)
+  baseQuantity        Decimal           @map("base_quantity") @db.Decimal(18, 4)
+  unitCost            Decimal           @map("unit_cost") @db.Decimal(18, 6)
+  totalCost           Decimal           @map("total_cost") @db.Decimal(18, 6)
+  inventoryMovementId BigInt            @map("inventory_movement_id") @db.UnsignedBigInt
+  company             Company           @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  saleDelivery        SaleDelivery      @relation(fields: [saleDeliveryId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  saleDetail          SaleDetail        @relation(fields: [saleDetailId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  inventoryLot        InventoryLot      @relation(fields: [inventoryLotId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  inventoryLocation   InventoryLocation @relation(fields: [inventoryLocationId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  inventoryMovement   InventoryMovement @relation(fields: [inventoryMovementId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([inventoryMovementId], map: "sale_delivery_details_movement_key")
+  @@index([saleDeliveryId, companyId], map: "sale_delivery_details_delivery_company_idx")
+  @@index([saleDetailId, companyId], map: "sale_delivery_details_detail_company_idx")
+  @@index([inventoryLotId, companyId], map: "sale_delivery_details_lot_company_idx")
+  @@index([inventoryLocationId, companyId], map: "sale_delivery_details_location_company_idx")
+  @@map("sale_delivery_details")
 }

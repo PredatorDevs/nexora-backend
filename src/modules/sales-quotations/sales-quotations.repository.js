@@ -12,6 +12,7 @@ const include = {
   branch: { select: { id: true, code: true, name: true } },
   customer: { select: customerSelect },
   priceList: { select: { id: true, code: true, name: true } },
+  sale: { select: { id: true, code: true } },
   seller: { select: { id: true, code: true, firstNames: true, lastNames: true } },
   createdBy: user, issuedBy: user, acceptedBy: user, rejectedBy: user, cancelledBy: user,
   details: {

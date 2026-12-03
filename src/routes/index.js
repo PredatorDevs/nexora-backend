@@ -20,6 +20,7 @@ import { createPriceListsRouter } from '../modules/pricing/price-lists.routes.js
 import { createProductPricesRouter } from '../modules/pricing/product-prices.routes.js';
 import { createPointsOfSaleRouter, createSalesSettingsRouter } from '../modules/sales-config/sales-config.routes.js';
 import { createSalesQuotationsRouter } from '../modules/sales-quotations/sales-quotations.routes.js';
+import { createSalesRouter } from '../modules/sales/sales.routes.js';
 import { createVehiclesRouter } from '../modules/vehicles/vehicles.routes.js';
 import { createLocationsRouter } from '../modules/locations/locations.routes.js';
 import { createSuppliersRouter } from '../modules/suppliers/suppliers.routes.js';
@@ -156,6 +157,9 @@ export function registerRoutes(app) {
     }
     if (app.locals.services.salesSettings) {
       app.use('/api/v1/sales-settings', createSalesSettingsRouter(app.locals.services.salesSettings, app.locals.services.audit));
+    }
+    if (app.locals.services.sales) {
+      app.use('/api/v1/sales', createSalesRouter(app.locals.services.sales, app.locals.services.audit));
     }
     if (app.locals.services.salesQuotations) {
       app.use('/api/v1/sales-quotations', createSalesQuotationsRouter(app.locals.services.salesQuotations, app.locals.services.audit));
