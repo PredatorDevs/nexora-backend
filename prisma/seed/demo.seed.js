@@ -4,6 +4,7 @@ import { hashPassword } from '../../src/core/security/password.js';
 import { provisionFinalConsumer } from '../../src/modules/customers/final-consumer.js';
 import { provisionDefaultPriceList } from '../../src/modules/pricing/default-price-list.js';
 import { provisionSalesSettings } from '../../src/modules/sales-config/sales-settings.js';
+import { seedDemoSales } from './demo-sales.seed.js';
 import { provisionCompanyRoles } from '../../src/modules/company-access/company-role-templates.js';
 
 const companies = [
@@ -142,8 +143,8 @@ async function main() {
       await client.$transaction(async (transaction) => {
         await provisionCompanyRoles(transaction, company.id);
         await provisionFinalConsumer(transaction, company.id);
-      await provisionDefaultPriceList(transaction, company.id);
-      await provisionSalesSettings(transaction, company.id);
+        await provisionDefaultPriceList(transaction, company.id);
+        await provisionSalesSettings(transaction, company.id);
       });
       const roles = await client.companyRole.findMany({ where: { companyId: company.id }, select: { id: true, code: true } });
       const roleByCode = new Map(roles.map((role) => [role.code, role]));
@@ -154,6 +155,7 @@ async function main() {
         await client.companyMembershipRole.upsert({ where: { membershipId_roleId: { membershipId: membership.id, roleId: role.id } }, create: { membershipId: membership.id, roleId: role.id, companyId: company.id, assignedByUserId: seededUsers.get('owner.demo@nexora.local').id }, update: {} });
       }
       await seedCompanyCatalogs(client, company, address, measurementUnit);
+      await seedDemoSales(client, { company, address, ownerUserId: seededUsers.get('owner.demo@nexora.local').id });
     }
     process.stdout.write(`Demo seed completed: ${companies.length} companies, ${users.length} users.\n`);
   } finally {

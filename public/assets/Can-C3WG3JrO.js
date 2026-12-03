@@ -1,0 +1,1 @@
+import{l as e,p as t}from"./index-BHahO1W9.js";function n({permission:n,anyOf:r,allOf:i,fallback:a=null,children:o}){let{permissions:s}=e();return t(s,{permission:n,anyOf:r,allOf:i})?o:a}export{n as t};

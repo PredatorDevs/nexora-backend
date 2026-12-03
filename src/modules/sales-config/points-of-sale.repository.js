@@ -49,7 +49,7 @@ export function createPointsOfSaleRepository(prisma) {
     },
     async updateSequence(companyId, id, expectedUpdatedAt, data, client = prisma) {
       const result = await client.documentSequence.updateMany({ where: { id, companyId, updatedAt: expectedUpdatedAt }, data });
-      return result.count === 1 ? client.documentSequence.findUnique({ where: { id }, select: sequenceSelect }) : null;
+      return result.count === 1 ? client.documentSequence.findFirst({ where: { id, companyId }, select: sequenceSelect }) : null;
     },
   };
 }
