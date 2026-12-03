@@ -36,3 +36,36 @@ export function normalizePlate(value) {
 }
 
 export const platePattern = /^[A-Z]{1,3}[ -]?[0-9A-F]{1,4}(-?[0-9A-F]{3})?$/;
+
+export const nitPattern = /^\d{4}-\d{6}-\d{3}-\d$/;
+
+/** Normaliza un NIT de 14 dígitos (`06141234567890` → `0614-123456-789-0`) o un DUI homologado. */
+export function normalizeNit(value) {
+  const digits = String(value ?? '').replace(/\D/g, '');
+  if (digits.length === 14) return `${digits.slice(0, 4)}-${digits.slice(4, 10)}-${digits.slice(10, 13)}-${digits.slice(13)}`;
+  if (digits.length === 9) return normalizeDui(digits);
+  return String(value ?? '').trim();
+}
+
+/**
+ * RN-CLI-002: NIT `####-######-###-#` (14 dígitos). El DUI homologado es válido como
+ * NIT de persona natural (`allowDui`). Solo se valida el formato: el MH no publica
+ * un algoritmo único de dígito verificador vigente para todos los NIT.
+ */
+export function isValidNit(value, { allowDui = false } = {}) {
+  if (typeof value !== 'string') return false;
+  if (nitPattern.test(value)) return true;
+  return allowDui && isValidDui(value);
+}
+
+export const nrcPattern = /^\d{1,7}-\d$/;
+
+/** NRC `######-#` de longitud variable (`2345678` → `234567-8`). */
+export function normalizeNrc(value) {
+  const digits = String(value ?? '').replace(/\D/g, '');
+  return digits.length >= 2 ? `${digits.slice(0, -1)}-${digits.slice(-1)}` : String(value ?? '').trim();
+}
+
+export function isValidNrc(value) {
+  return typeof value === 'string' && nrcPattern.test(value);
+}

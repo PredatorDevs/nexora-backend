@@ -15,6 +15,7 @@ import { createBranchesRouter } from '../modules/branches/branches.routes.js';
 import { createWarehouseCategoriesRouter } from '../modules/warehouse-categories/warehouse-categories.routes.js';
 import { createWarehousesRouter } from '../modules/warehouses/warehouses.routes.js';
 import { createEmployeesRouter } from '../modules/employees/employees.routes.js';
+import { createCustomersRouter } from '../modules/customers/customers.routes.js';
 import { createVehiclesRouter } from '../modules/vehicles/vehicles.routes.js';
 import { createLocationsRouter } from '../modules/locations/locations.routes.js';
 import { createSuppliersRouter } from '../modules/suppliers/suppliers.routes.js';
@@ -139,6 +140,9 @@ export function registerRoutes(app) {
     }
     if (app.locals.services.employees) {
       app.use('/api/v1/employees', createEmployeesRouter(app.locals.services.employees, app.locals.services.audit));
+    }
+    if (app.locals.services.customers) {
+      app.use('/api/v1/customers', createCustomersRouter(app.locals.services.customers, app.locals.services.audit));
     }
     if (app.locals.services.vehicles) {
       app.use('/api/v1/vehicles', createVehiclesRouter(app.locals.services.vehicles, app.locals.services.audit));

@@ -482,6 +482,7 @@ model Country {
   branches     Branch[]
   suppliers    Supplier[]
   retaceos     Retaceo[]
+  customers    Customer[]
 
   @@index([isActive, name], map: "countries_active_name_idx")
   @@map("countries")
@@ -500,6 +501,7 @@ model Department {
   companies      Company[]
   branches       Branch[]
   suppliers      Supplier[]
+  customers      Customer[]
 
   @@index([isActive, name], map: "departments_active_name_idx")
   @@map("departments")
@@ -518,6 +520,7 @@ model Municipality {
   companies    Company[]
   branches     Branch[]
   suppliers    Supplier[]
+  customers    Customer[]
 
   @@unique([departmentId, mhCode], map: "municipalities_department_mh_code_key")
   @@index([departmentId, isActive, name], map: "municipalities_department_active_name_idx")
@@ -536,6 +539,7 @@ model District {
   companies      Company[]
   branches       Branch[]
   suppliers      Supplier[]
+  customers      Customer[]
 
   @@unique([municipalityId, mhCode], map: "districts_municipality_mh_code_key")
   @@index([municipalityId, isActive, name], map: "districts_municipality_active_name_idx")
@@ -550,6 +554,7 @@ model EconomicActivity {
   createdAt DateTime                  @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt DateTime                  @updatedAt @map("updated_at") @db.DateTime(3)
   companies CompanyEconomicActivity[]
+  customers Customer[]
 
   @@index([isActive, name], map: "economic_activities_active_name_idx")
   @@map("economic_activities")
@@ -651,6 +656,8 @@ model Company {
   vehicles                              Vehicle[]
   vehicleLocations                      VehicleLocation[]
   inventoryLocations                    InventoryLocation[]
+  customers                             Customer[]
+  customerContacts                      CustomerContact[]
 
   @@index([status, legalName], map: "companies_status_legal_name_idx")
   @@index([countryId], map: "companies_country_id_idx")
@@ -2305,4 +2312,105 @@ enum InventoryTransferDiscrepancyType {
   DAMAGE
 
   @@map("inventory_transfer_discrepancy_type")
+}
+
+enum CustomerPersonType {
+  NATURAL
+  JURIDICA
+}
+
+enum CustomerDocumentType {
+  NIT
+  DUI
+  PASSPORT
+  RESIDENT_CARD
+  OTHER
+}
+
+enum CustomerTaxpayerType {
+  NONE
+  SMALL
+  MEDIUM
+  LARGE
+}
+
+enum PaymentCondition {
+  CASH
+  CREDIT
+}
+
+/// ERS v1.1 §6.11.2
+model Customer {
+  id                      Int                   @id @default(autoincrement()) @db.UnsignedInt
+  companyId               Int                   @map("company_id") @db.UnsignedInt
+  code                    String                @db.VarChar(50)
+  isFinalConsumer         Boolean               @default(false) @map("is_final_consumer")
+  personType              CustomerPersonType    @map("person_type")
+  legalName               String                @map("legal_name") @db.VarChar(250)
+  commercialName          String?               @map("commercial_name") @db.VarChar(250)
+  documentType            CustomerDocumentType? @map("document_type")
+  documentNumber          String?               @map("document_number") @db.VarChar(30)
+  nrc                     String?               @db.VarChar(20)
+  taxpayerType            CustomerTaxpayerType  @default(NONE) @map("taxpayer_type")
+  economicActivityId      Int?                  @map("economic_activity_id") @db.UnsignedInt
+  isWithholdingAgent      Boolean               @default(false) @map("is_withholding_agent")
+  isVatExempt             Boolean               @default(false) @map("is_vat_exempt")
+  exemptionReference      String?               @map("exemption_reference") @db.VarChar(250)
+  countryId               Int                   @map("country_id") @db.UnsignedInt
+  departmentId            Int?                  @map("department_id") @db.UnsignedInt
+  municipalityId          Int?                  @map("municipality_id") @db.UnsignedInt
+  districtId              Int?                  @map("district_id") @db.UnsignedInt
+  addressLine             String?               @map("address_line") @db.VarChar(500)
+  email                   String?               @db.VarChar(191)
+  phone                   String?               @db.VarChar(30)
+  defaultPaymentCondition PaymentCondition      @default(CASH) @map("default_payment_condition")
+  creditDays              Int                   @default(0) @map("credit_days") @db.UnsignedSmallInt
+  creditLimit             Decimal               @default(0) @map("credit_limit") @db.Decimal(18, 2)
+  notes                   String?               @db.Text
+  isActive                Boolean               @default(true) @map("is_active")
+  createdAt               DateTime              @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt               DateTime              @updatedAt @map("updated_at") @db.DateTime(3)
+  company                 Company               @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  economicActivity        EconomicActivity?     @relation(fields: [economicActivityId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  country                 Country               @relation(fields: [countryId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  department              Department?           @relation(fields: [departmentId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  municipality            Municipality?         @relation(fields: [municipalityId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  district                District?             @relation(fields: [districtId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  contacts                CustomerContact[]
+
+  @@unique([companyId, code], map: "customers_company_code_key")
+  @@unique([companyId, documentType, documentNumber], map: "customers_company_document_key")
+  @@unique([companyId, nrc], map: "customers_company_nrc_key")
+  @@unique([id, companyId], map: "customers_id_company_key")
+  @@index([companyId, isActive, legalName], map: "customers_company_active_name_idx")
+  @@index([companyId, isFinalConsumer], map: "customers_company_final_consumer_idx")
+  @@index([economicActivityId], map: "customers_economic_activity_id_idx")
+  @@index([countryId], map: "customers_country_id_idx")
+  @@index([departmentId], map: "customers_department_id_idx")
+  @@index([municipalityId], map: "customers_municipality_id_idx")
+  @@index([districtId], map: "customers_district_id_idx")
+  @@map("customers")
+}
+
+/// ERS v1.1 §6.11.3
+model CustomerContact {
+  id         Int      @id @default(autoincrement()) @db.UnsignedInt
+  companyId  Int      @map("company_id") @db.UnsignedInt
+  customerId Int      @map("customer_id") @db.UnsignedInt
+  fullName   String   @map("full_name") @db.VarChar(191)
+  jobTitle   String?  @map("job_title") @db.VarChar(120)
+  phone      String?  @db.VarChar(30)
+  email      String?  @db.VarChar(191)
+  isPrimary  Boolean  @default(false) @map("is_primary")
+  notes      String?  @db.Text
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  company    Company  @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  customer   Customer @relation(fields: [customerId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([id, companyId], map: "customer_contacts_id_company_key")
+  @@index([companyId, customerId, isActive, isPrimary], map: "customer_contacts_customer_active_primary_idx")
+  @@index([customerId, companyId], map: "customer_contacts_customer_company_idx")
+  @@map("customer_contacts")
 }

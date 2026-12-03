@@ -1,6 +1,7 @@
 import { loadEnvironment } from '../../src/config/environment.js';
 import { createPrismaClient } from '../../src/database/prisma.js';
 import { hashPassword } from '../../src/core/security/password.js';
+import { provisionFinalConsumer } from '../../src/modules/customers/final-consumer.js';
 import { provisionCompanyRoles } from '../../src/modules/company-access/company-role-templates.js';
 
 const companies = [
@@ -136,7 +137,10 @@ async function main() {
         create: { ...definition, ...address, addressLine: 'Dirección de demostración, San Salvador', phone: '+503 2200-0000' },
         update: { legalName: definition.legalName, commercialName: definition.commercialName, status: 'ACTIVE' },
       });
-      await client.$transaction((transaction) => provisionCompanyRoles(transaction, company.id));
+      await client.$transaction(async (transaction) => {
+        await provisionCompanyRoles(transaction, company.id);
+        await provisionFinalConsumer(transaction, company.id);
+      });
       const roles = await client.companyRole.findMany({ where: { companyId: company.id }, select: { id: true, code: true } });
       const roleByCode = new Map(roles.map((role) => [role.code, role]));
       for (const definition of users) {

@@ -662,3 +662,32 @@ export function vehicleSnapshot(value) {
     updatedAt: iso(value.updatedAt),
   };
 }
+
+export function customerSnapshot(value) {
+  if (!value) return null;
+  return {
+    id: value.id, companyId: value.companyId, code: value.code,
+    isFinalConsumer: value.isFinalConsumer, personType: value.personType,
+    legalName: value.legalName, commercialName: value.commercialName,
+    documentType: value.documentType, documentNumber: value.documentNumber, nrc: value.nrc,
+    taxpayerType: value.taxpayerType, economicActivityId: value.economicActivityId,
+    isWithholdingAgent: value.isWithholdingAgent, isVatExempt: value.isVatExempt,
+    exemptionReference: value.exemptionReference, countryId: value.countryId,
+    departmentId: value.departmentId, municipalityId: value.municipalityId,
+    districtId: value.districtId, addressLine: value.addressLine,
+    email: value.email, phone: value.phone,
+    defaultPaymentCondition: value.defaultPaymentCondition, creditDays: value.creditDays,
+    creditLimit: value.creditLimit?.toString(), notes: value.notes, isActive: value.isActive,
+    createdAt: iso(value.createdAt), updatedAt: iso(value.updatedAt),
+  };
+}
+
+export function customerContactSnapshot(value) {
+  if (!value) return null;
+  return {
+    id: value.id, companyId: value.companyId, customerId: value.customerId,
+    fullName: value.fullName, jobTitle: value.jobTitle, phone: value.phone, email: value.email,
+    isPrimary: value.isPrimary, notes: value.notes, isActive: value.isActive,
+    createdAt: iso(value.createdAt), updatedAt: iso(value.updatedAt),
+  };
+}

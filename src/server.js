@@ -45,6 +45,9 @@ import { createWarehousesRepository } from './modules/warehouses/warehouses.repo
 import { createWarehousesService } from './modules/warehouses/warehouses.service.js';
 import { createEmployeesRepository } from './modules/employees/employees.repository.js';
 import { createEmployeesService } from './modules/employees/employees.service.js';
+import { createCustomersRepository } from './modules/customers/customers.repository.js';
+import { createCustomersService } from './modules/customers/customers.service.js';
+import { provisionFinalConsumer } from './modules/customers/final-consumer.js';
 import { createVehiclesRepository } from './modules/vehicles/vehicles.repository.js';
 import { createVehiclesService } from './modules/vehicles/vehicles.service.js';
 import { createLocationsRepository } from './modules/locations/locations.repository.js';
@@ -157,6 +160,7 @@ const companiesService = createCompaniesService({
   provisionRoles: provisionCompanyRoles,
   provisionWarehouseCategories,
   provisionExpenseTypes,
+  provisionFinalConsumer: (client, companyId) => provisionFinalConsumer(client, companyId),
 });
 const companyAccessService = createCompanyAccessService({
   repository: createCompanyAccessRepository(prisma),
@@ -180,6 +184,11 @@ const warehousesService = createWarehousesService({
 });
 const employeesService = createEmployeesService({
   repository: createEmployeesRepository(prisma),
+  entityChangeService,
+  runInTransaction,
+});
+const customersService = createCustomersService({
+  repository: createCustomersRepository(prisma),
   entityChangeService,
   runInTransaction,
 });
@@ -301,6 +310,7 @@ const app = createApp({
     warehouses: warehousesService,
     employees: employeesService,
     vehicles: vehiclesService,
+    customers: customersService,
     locations: locationsService,
     suppliers: suppliersService,
     brands: brandsService,

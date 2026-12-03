@@ -22,6 +22,7 @@ export const businessCodeEntities = Object.freeze({
   inventoryAdjustment: 'inventory_adjustment',
   employee: 'employee',
   vehicle: 'vehicle',
+  customer: 'customer',
 });
 
 const definitions = Object.freeze({
@@ -48,6 +49,7 @@ const definitions = Object.freeze({
   [businessCodeEntities.inventoryAdjustment]: { prefix: 'AJ', scope: 'company' },
   [businessCodeEntities.employee]: { prefix: 'EMP', scope: 'company' },
   [businessCodeEntities.vehicle]: { prefix: 'VEH', scope: 'company' },
+  [businessCodeEntities.customer]: { prefix: 'CLI', scope: 'company' },
 });
 
 export async function generateBusinessCode(

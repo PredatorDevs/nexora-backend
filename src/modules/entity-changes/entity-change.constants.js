@@ -28,6 +28,8 @@ export const entityTypes = Object.freeze({
   location: 'location',
   employee: 'employee',
   vehicle: 'vehicle',
+  customer: 'customer',
+  customerContact: 'customer_contact',
   supplier: 'supplier',
   supplierContact: 'supplier_contact',
   brand: 'brand',
