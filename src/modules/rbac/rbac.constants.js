@@ -164,6 +164,12 @@ export const permissionCodes = Object.freeze([
   'product_prices.read',
   'product_prices.propose',
   'product_prices.approve',
+  'points_of_sale.read',
+  'points_of_sale.create',
+  'points_of_sale.update',
+  'points_of_sale.change_status',
+  'sales_settings.read',
+  'sales_settings.update',
 ]);
 
 export const companyPermissionCodes = Object.freeze([
@@ -313,6 +319,12 @@ export const companyPermissionCodes = Object.freeze([
   'product_prices.read',
   'product_prices.propose',
   'product_prices.approve',
+  'points_of_sale.read',
+  'points_of_sale.create',
+  'points_of_sale.update',
+  'points_of_sale.change_status',
+  'sales_settings.read',
+  'sales_settings.update',
 ]);
 
 const companyPermissions = new Set(companyPermissionCodes);
@@ -463,6 +475,8 @@ export const companyRoleTemplates = Object.freeze([
       'customer_contacts.read',
       'price_lists.read',
       'product_prices.read',
+      'points_of_sale.read',
+      'sales_settings.read',
       'product_prices.propose',
       'customer_contacts.create',
       'customer_contacts.update',
@@ -505,6 +519,8 @@ export const companyRoleTemplates = Object.freeze([
       'customer_contacts.read',
       'price_lists.read',
       'product_prices.read',
+      'points_of_sale.read',
+      'sales_settings.read',
     ],
   },
 ]);

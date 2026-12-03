@@ -18,6 +18,7 @@ import { createEmployeesRouter } from '../modules/employees/employees.routes.js'
 import { createCustomersRouter } from '../modules/customers/customers.routes.js';
 import { createPriceListsRouter } from '../modules/pricing/price-lists.routes.js';
 import { createProductPricesRouter } from '../modules/pricing/product-prices.routes.js';
+import { createPointsOfSaleRouter, createSalesSettingsRouter } from '../modules/sales-config/sales-config.routes.js';
 import { createVehiclesRouter } from '../modules/vehicles/vehicles.routes.js';
 import { createLocationsRouter } from '../modules/locations/locations.routes.js';
 import { createSuppliersRouter } from '../modules/suppliers/suppliers.routes.js';
@@ -151,6 +152,12 @@ export function registerRoutes(app) {
     }
     if (app.locals.services.productPrices) {
       app.use('/api/v1/product-prices', createProductPricesRouter(app.locals.services.productPrices, app.locals.services.audit));
+    }
+    if (app.locals.services.salesSettings) {
+      app.use('/api/v1/sales-settings', createSalesSettingsRouter(app.locals.services.salesSettings, app.locals.services.audit));
+    }
+    if (app.locals.services.pointsOfSale) {
+      app.use('/api/v1/points-of-sale', createPointsOfSaleRouter(app.locals.services.pointsOfSale, app.locals.services.audit));
     }
     if (app.locals.services.vehicles) {
       app.use('/api/v1/vehicles', createVehiclesRouter(app.locals.services.vehicles, app.locals.services.audit));

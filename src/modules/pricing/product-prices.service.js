@@ -19,7 +19,7 @@ export function marginPercent(unitPrice, cost) {
   return d(unitPrice).minus(base).dividedBy(base).times(100).toDecimalPlaces(4, Prisma.Decimal.ROUND_HALF_UP);
 }
 
-export function createProductPricesService({ repository, entityChangeService, runInTransaction }) {
+export function createProductPricesService({ repository, entityChangeService, runInTransaction, minimumMarginPercent: configuredMinimum = async () => undefined }) {
   const record = (companyId, oldValue, newValue, context, metadata, client) => entityChangeService?.record({
     schemaName: entitySchemas.companies, entityType: entityTypes.productPrice, entityId: newValue?.id ?? oldValue.id, companyId,
     operation: oldValue ? entityChangeOperations.update : entityChangeOperations.create,
@@ -79,7 +79,8 @@ export function createProductPricesService({ repository, entityChangeService, ru
       const open = await repository.findOpenPrices(companyId, query.priceListId, null);
       const current = new Map(open.filter((x) => x.status === 'APPROVED').map((x) => [x.productId, x]));
       const pending = new Map(open.filter((x) => x.status === 'PENDING_APPROVAL').map((x) => [x.productId, x]));
-      const minimum = query.minimumMarginPercent;
+      // RN-PRE-003: margen mínimo de sales_settings, salvo que la consulta indique otro.
+      const minimum = query.minimumMarginPercent ?? await configuredMinimum(companyId);
       const rows = products.map(({ inventoryCostAverages, ...product }) => {
         const cost = inventoryCostAverages[0]?.averageUnitCost ?? null;
         const approved = current.get(product.id) ?? null;
@@ -101,6 +102,7 @@ export function createProductPricesService({ repository, entityChangeService, ru
         rows: rows.slice(start, start + query.pageSize),
         pagination: paginationMeta({ page: query.page, pageSize: query.pageSize, total: rows.length }),
         summary: {
+          minimumMarginPercent: minimum ?? null,
           products: products.length,
           withoutPrice: products.length - current.size,
           pending: pending.size,

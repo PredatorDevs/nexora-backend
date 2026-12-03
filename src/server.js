@@ -53,6 +53,9 @@ import { createPriceListsService } from './modules/pricing/price-lists.service.j
 import { createProductPricesRepository } from './modules/pricing/product-prices.repository.js';
 import { createProductPricesService } from './modules/pricing/product-prices.service.js';
 import { provisionDefaultPriceList } from './modules/pricing/default-price-list.js';
+import { createSalesSettingsService, provisionSalesSettings } from './modules/sales-config/sales-settings.js';
+import { createPointsOfSaleRepository } from './modules/sales-config/points-of-sale.repository.js';
+import { createPointsOfSaleService } from './modules/sales-config/points-of-sale.service.js';
 import { createVehiclesRepository } from './modules/vehicles/vehicles.repository.js';
 import { createVehiclesService } from './modules/vehicles/vehicles.service.js';
 import { createLocationsRepository } from './modules/locations/locations.repository.js';
@@ -167,6 +170,7 @@ const companiesService = createCompaniesService({
   provisionExpenseTypes,
   provisionFinalConsumer: (client, companyId) => provisionFinalConsumer(client, companyId),
   provisionDefaultPriceList: (client, companyId) => provisionDefaultPriceList(client, companyId),
+  provisionSalesSettings,
 });
 const companyAccessService = createCompanyAccessService({
   repository: createCompanyAccessRepository(prisma),
@@ -203,10 +207,17 @@ const priceListsService = createPriceListsService({
   entityChangeService,
   runInTransaction,
 });
+const salesSettingsService = createSalesSettingsService({ prisma, entityChangeService, runInTransaction });
+const pointsOfSaleService = createPointsOfSaleService({
+  repository: createPointsOfSaleRepository(prisma),
+  entityChangeService,
+  runInTransaction,
+});
 const productPricesService = createProductPricesService({
   repository: createProductPricesRepository(prisma),
   entityChangeService,
   runInTransaction,
+  minimumMarginPercent: (companyId) => salesSettingsService.minimumMarginPercent(companyId),
 });
 const vehiclesService = createVehiclesService({
   repository: createVehiclesRepository(prisma),
@@ -329,6 +340,8 @@ const app = createApp({
     customers: customersService,
     priceLists: priceListsService,
     productPrices: productPricesService,
+    salesSettings: salesSettingsService,
+    pointsOfSale: pointsOfSaleService,
     locations: locationsService,
     suppliers: suppliersService,
     brands: brandsService,

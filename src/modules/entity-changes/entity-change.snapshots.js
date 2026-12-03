@@ -714,3 +714,36 @@ export function productPriceSnapshot(value) {
     createdAt: iso(value.createdAt), updatedAt: iso(value.updatedAt),
   };
 }
+
+const plain = (value) => (value === null || value === undefined ? value : value.toString());
+
+export function salesSettingsSnapshot(value) {
+  if (!value) return null;
+  return {
+    id: value.id, companyId: value.companyId, vatRate: plain(value.vatRate),
+    isLargeTaxpayer: value.isLargeTaxpayer, isWithholdingAgent: value.isWithholdingAgent,
+    withholdingRate: plain(value.withholdingRate), perceptionRate: plain(value.perceptionRate),
+    withholdingThreshold: plain(value.withholdingThreshold), finalConsumerIdThreshold: plain(value.finalConsumerIdThreshold),
+    quotationValidityDays: value.quotationValidityDays, allowSaleBelowCost: value.allowSaleBelowCost,
+    minimumMarginPercent: plain(value.minimumMarginPercent), updatedAt: iso(value.updatedAt),
+  };
+}
+
+export function pointOfSaleSnapshot(value) {
+  if (!value) return null;
+  return {
+    id: value.id, companyId: value.companyId, branchId: value.branchId, code: value.code, name: value.name,
+    mhEstablishmentCode: value.mhEstablishmentCode, mhPointOfSaleCode: value.mhPointOfSaleCode,
+    defaultWarehouseId: value.defaultWarehouseId, isActive: value.isActive,
+    createdAt: iso(value.createdAt), updatedAt: iso(value.updatedAt),
+  };
+}
+
+export function documentSequenceSnapshot(value) {
+  if (!value) return null;
+  return {
+    id: value.id, companyId: value.companyId, pointOfSaleId: value.pointOfSaleId,
+    documentType: value.documentType, nextNumber: plain(value.nextNumber), prefix: value.prefix,
+    updatedAt: iso(value.updatedAt),
+  };
+}

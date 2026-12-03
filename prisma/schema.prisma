@@ -663,6 +663,9 @@ model Company {
   customerContacts                      CustomerContact[]
   priceLists                            PriceList[]
   productPrices                         ProductPrice[]
+  salesSettings                         SalesSettings?
+  pointsOfSale                          PointOfSale[]
+  documentSequences                     DocumentSequence[]
 
   @@index([status, legalName], map: "companies_status_legal_name_idx")
   @@index([countryId], map: "companies_country_id_idx")
@@ -852,6 +855,7 @@ model Branch {
   purchaseOrders            PurchaseOrder[]
   purchases                 Purchase[]
   employees                 Employee[]
+  pointsOfSale              PointOfSale[]
 
   @@unique([companyId, code], map: "branches_company_code_key")
   @@unique([companyId, name], map: "branches_company_name_key")
@@ -909,6 +913,7 @@ model Warehouse {
   inventoryAdjustments          InventoryAdjustment[]
   baseVehicles                  Vehicle[]
   vehicleLocations              VehicleLocation[]
+  pointsOfSale                  PointOfSale[]
 
   @@unique([companyId, code], map: "warehouses_company_code_key")
   @@unique([companyId, branchId, name], map: "warehouses_company_branch_name_key")
@@ -2493,4 +2498,81 @@ model ProductPrice {
   @@index([approvedByUserId], map: "product_prices_approved_by_idx")
   @@index([rejectedByUserId], map: "product_prices_rejected_by_idx")
   @@map("product_prices")
+}
+
+/// Tipos de documento tributario (ERS v1.1 §6.13.2). NC/ND quedan modelados para Devoluciones.
+enum SalesDocumentType {
+  FCF
+  CCF
+  FEX
+  NR
+  NC
+  ND
+}
+
+/// ERS v1.1 §6.13.3 — parámetros fiscales de ventas por empresa (una fila).
+model SalesSettings {
+  id                       Int      @id @default(autoincrement()) @db.UnsignedInt
+  companyId                Int      @unique(map: "sales_settings_company_key") @map("company_id") @db.UnsignedInt
+  vatRate                  Decimal  @default(0.13) @map("vat_rate") @db.Decimal(7, 4)
+  isLargeTaxpayer          Boolean  @default(false) @map("is_large_taxpayer")
+  isWithholdingAgent       Boolean  @default(false) @map("is_withholding_agent")
+  withholdingRate          Decimal  @default(0.01) @map("withholding_rate") @db.Decimal(7, 4)
+  perceptionRate           Decimal  @default(0.01) @map("perception_rate") @db.Decimal(7, 4)
+  withholdingThreshold     Decimal  @default(100) @map("withholding_threshold") @db.Decimal(18, 2)
+  finalConsumerIdThreshold Decimal  @default(25000) @map("final_consumer_id_threshold") @db.Decimal(18, 2)
+  quotationValidityDays    Int      @default(15) @map("quotation_validity_days") @db.UnsignedSmallInt
+  allowSaleBelowCost       Boolean  @default(false) @map("allow_sale_below_cost")
+  minimumMarginPercent     Decimal  @default(20) @map("minimum_margin_percent") @db.Decimal(9, 4)
+  createdAt                DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt                DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  company                  Company  @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@map("sales_settings")
+}
+
+/// ERS v1.1 §6.13.3
+model PointOfSale {
+  id                  Int                @id @default(autoincrement()) @db.UnsignedInt
+  companyId           Int                @map("company_id") @db.UnsignedInt
+  branchId            Int                @map("branch_id") @db.UnsignedInt
+  code                String             @db.VarChar(50)
+  name                String             @db.VarChar(120)
+  mhEstablishmentCode String             @map("mh_establishment_code") @db.VarChar(4)
+  mhPointOfSaleCode   String             @map("mh_point_of_sale_code") @db.VarChar(4)
+  defaultWarehouseId  Int                @map("default_warehouse_id") @db.UnsignedInt
+  isActive            Boolean            @default(true) @map("is_active")
+  createdAt           DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt           DateTime           @updatedAt @map("updated_at") @db.DateTime(3)
+  company             Company            @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  branch              Branch             @relation(fields: [branchId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  defaultWarehouse    Warehouse          @relation(fields: [defaultWarehouseId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  documentSequences   DocumentSequence[]
+
+  @@unique([companyId, code], map: "points_of_sale_company_code_key")
+  @@unique([companyId, mhEstablishmentCode, mhPointOfSaleCode], map: "points_of_sale_company_mh_codes_key")
+  @@unique([id, companyId], map: "points_of_sale_id_company_key")
+  @@index([branchId, companyId], map: "points_of_sale_branch_company_idx")
+  @@index([defaultWarehouseId, companyId], map: "points_of_sale_warehouse_company_idx")
+  @@index([companyId, isActive, name], map: "points_of_sale_company_active_name_idx")
+  @@map("points_of_sale")
+}
+
+/// Correlativo por (punto de venta, tipo de documento); se incrementa con bloqueo al emitir.
+model DocumentSequence {
+  id            Int               @id @default(autoincrement()) @db.UnsignedInt
+  companyId     Int               @map("company_id") @db.UnsignedInt
+  pointOfSaleId Int               @map("point_of_sale_id") @db.UnsignedInt
+  documentType  SalesDocumentType @map("document_type")
+  nextNumber    BigInt            @default(1) @map("next_number") @db.UnsignedBigInt
+  prefix        String?           @db.VarChar(20)
+  createdAt     DateTime          @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt     DateTime          @updatedAt @map("updated_at") @db.DateTime(3)
+  company       Company           @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  pointOfSale   PointOfSale       @relation(fields: [pointOfSaleId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([pointOfSaleId, documentType], map: "document_sequences_pos_type_key")
+  @@unique([id, companyId], map: "document_sequences_id_company_key")
+  @@index([pointOfSaleId, companyId], map: "document_sequences_pos_company_idx")
+  @@map("document_sequences")
 }
