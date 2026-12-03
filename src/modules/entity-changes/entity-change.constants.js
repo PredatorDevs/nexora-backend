@@ -26,6 +26,8 @@ export const entityTypes = Object.freeze({
   warehouseCategory: 'warehouse_category',
   warehouse: 'warehouse',
   location: 'location',
+  employee: 'employee',
+  vehicle: 'vehicle',
   supplier: 'supplier',
   supplierContact: 'supplier_contact',
   brand: 'brand',

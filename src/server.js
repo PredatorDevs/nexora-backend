@@ -43,6 +43,10 @@ import { createWarehouseCategoriesService } from './modules/warehouse-categories
 import { provisionWarehouseCategories } from './modules/warehouse-categories/warehouse-category-templates.js';
 import { createWarehousesRepository } from './modules/warehouses/warehouses.repository.js';
 import { createWarehousesService } from './modules/warehouses/warehouses.service.js';
+import { createEmployeesRepository } from './modules/employees/employees.repository.js';
+import { createEmployeesService } from './modules/employees/employees.service.js';
+import { createVehiclesRepository } from './modules/vehicles/vehicles.repository.js';
+import { createVehiclesService } from './modules/vehicles/vehicles.service.js';
 import { createLocationsRepository } from './modules/locations/locations.repository.js';
 import { createLocationsService } from './modules/locations/locations.service.js';
 import { createSuppliersRepository } from './modules/suppliers/suppliers.repository.js';
@@ -174,6 +178,16 @@ const warehousesService = createWarehousesService({
   entityChangeService,
   runInTransaction,
 });
+const employeesService = createEmployeesService({
+  repository: createEmployeesRepository(prisma),
+  entityChangeService,
+  runInTransaction,
+});
+const vehiclesService = createVehiclesService({
+  repository: createVehiclesRepository(prisma),
+  entityChangeService,
+  runInTransaction,
+});
 const locationsService = createLocationsService({
   repository: createLocationsRepository(prisma),
   entityChangeService,
@@ -285,6 +299,8 @@ const app = createApp({
     branches: branchesService,
     warehouseCategories: warehouseCategoriesService,
     warehouses: warehousesService,
+    employees: employeesService,
+    vehicles: vehiclesService,
     locations: locationsService,
     suppliers: suppliersService,
     brands: brandsService,

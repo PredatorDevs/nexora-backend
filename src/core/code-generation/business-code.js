@@ -20,6 +20,8 @@ export const businessCodeEntities = Object.freeze({
   inventoryLot: 'inventory_lot',
   inventoryTransfer: 'inventory_transfer',
   inventoryAdjustment: 'inventory_adjustment',
+  employee: 'employee',
+  vehicle: 'vehicle',
 });
 
 const definitions = Object.freeze({
@@ -44,6 +46,8 @@ const definitions = Object.freeze({
   [businessCodeEntities.inventoryLot]: { prefix: 'LOT', scope: 'company' },
   [businessCodeEntities.inventoryTransfer]: { prefix: 'TR', scope: 'company' },
   [businessCodeEntities.inventoryAdjustment]: { prefix: 'AJ', scope: 'company' },
+  [businessCodeEntities.employee]: { prefix: 'EMP', scope: 'company' },
+  [businessCodeEntities.vehicle]: { prefix: 'VEH', scope: 'company' },
 });
 
 export async function generateBusinessCode(

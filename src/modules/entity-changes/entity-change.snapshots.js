@@ -617,3 +617,48 @@ export function retaceoSnapshot(value) {
     updatedAt: iso(value.updatedAt),
   };
 }
+
+export function employeeSnapshot(value) {
+  if (!value) return null;
+  return {
+    id: value.id,
+    companyId: value.companyId,
+    code: value.code,
+    firstNames: value.firstNames,
+    lastNames: value.lastNames,
+    dui: value.dui,
+    email: value.email,
+    phone: value.phone,
+    jobTitle: value.jobTitle,
+    branchId: value.branchId,
+    isDriver: value.isDriver,
+    driverLicenseNumber: value.driverLicenseNumber,
+    driverLicenseExpiresAt: iso(value.driverLicenseExpiresAt),
+    membershipId: value.membershipId,
+    isActive: value.isActive,
+    createdAt: iso(value.createdAt),
+    updatedAt: iso(value.updatedAt),
+  };
+}
+
+export function vehicleSnapshot(value) {
+  if (!value) return null;
+  return {
+    id: value.id,
+    companyId: value.companyId,
+    code: value.code,
+    plate: value.plate,
+    brand: value.brand,
+    model: value.model,
+    year: value.year,
+    vehicleType: value.vehicleType,
+    capacityKg: value.capacityKg?.toString() ?? null,
+    responsibleEmployeeId: value.responsibleEmployeeId,
+    baseWarehouseId: value.baseWarehouseId,
+    vehicleLocationId: value.vehicleLocation?.id ?? null,
+    inventoryLocationId: value.vehicleLocation?.inventoryLocation?.id ?? null,
+    isActive: value.isActive,
+    createdAt: iso(value.createdAt),
+    updatedAt: iso(value.updatedAt),
+  };
+}

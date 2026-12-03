@@ -642,6 +642,10 @@ model Company {
   inventoryTransferDetails              InventoryTransferDetail[]
   inventoryAdjustments                  InventoryAdjustment[]
   inventoryAdjustmentDetails            InventoryAdjustmentDetail[]
+  employees                             Employee[]
+  vehicles                              Vehicle[]
+  vehicleLocations                      VehicleLocation[]
+  inventoryLocations                    InventoryLocation[]
 
   @@index([status, legalName], map: "companies_status_legal_name_idx")
   @@index([countryId], map: "companies_country_id_idx")
@@ -829,6 +833,7 @@ model Branch {
   purchaseRequests          PurchaseRequest[]
   purchaseOrders            PurchaseOrder[]
   purchases                 Purchase[]
+  employees                 Employee[]
 
   @@unique([companyId, code], map: "branches_company_code_key")
   @@unique([companyId, name], map: "branches_company_name_key")
@@ -884,6 +889,8 @@ model Warehouse {
   sourceInventoryTransfers      InventoryTransfer[]   @relation("InventoryTransferSourceWarehouse")
   destinationInventoryTransfers InventoryTransfer[]   @relation("InventoryTransferDestinationWarehouse")
   inventoryAdjustments          InventoryAdjustment[]
+  baseVehicles                  Vehicle[]
+  vehicleLocations              VehicleLocation[]
 
   @@unique([companyId, code], map: "warehouses_company_code_key")
   @@unique([companyId, branchId, name], map: "warehouses_company_branch_name_key")
@@ -915,6 +922,7 @@ model Location {
   sourceInventoryTransferDetails      InventoryTransferDetail[]   @relation("InventoryTransferSourceLocation")
   destinationInventoryTransferDetails InventoryTransferDetail[]   @relation("InventoryTransferDestinationLocation")
   inventoryAdjustmentDetails          InventoryAdjustmentDetail[]
+  inventoryLocation                   InventoryLocation?
 
   @@unique([companyId, warehouseId, code], map: "locations_company_warehouse_code_key")
   @@unique([companyId, warehouseId, aisle, rack, level, position], map: "locations_physical_coordinates_key")
@@ -2010,6 +2018,7 @@ model CompanyMembership {
   sessions        AuthSession[]
   auditLogs       AuditLog[]
   entityChanges   EntityChangeLog[]
+  employee        Employee?
 
   @@unique([companyId, userId], map: "company_memberships_company_user_key")
   @@unique([id, companyId], map: "company_memberships_id_company_key")
@@ -2122,4 +2131,124 @@ model CompanyEconomicActivity {
   @@unique([companyId, economicActivityId], map: "company_economic_activities_activity_key")
   @@index([economicActivityId], map: "company_economic_activities_activity_id_idx")
   @@map("company_economic_activities")
+}
+
+enum VehicleType {
+  PICKUP
+  PANEL
+  TRUCK
+  MOTORCYCLE
+  OTHER
+}
+
+enum InventoryLocationType {
+  WAREHOUSE
+  VEHICLE
+}
+
+/// ERS v1.1 §6.10.2 — empleados de apoyo (conductores, responsables de vehículo).
+model Employee {
+  id                     Int                @id @default(autoincrement()) @db.UnsignedInt
+  companyId              Int                @map("company_id") @db.UnsignedInt
+  code                   String             @db.VarChar(50)
+  firstNames             String             @map("first_names") @db.VarChar(120)
+  lastNames              String             @map("last_names") @db.VarChar(120)
+  dui                    String?            @db.VarChar(10)
+  email                  String?            @db.VarChar(191)
+  phone                  String?            @db.VarChar(30)
+  jobTitle               String?            @map("job_title") @db.VarChar(120)
+  branchId               Int                @map("branch_id") @db.UnsignedInt
+  isDriver               Boolean            @default(false) @map("is_driver")
+  driverLicenseNumber    String?            @map("driver_license_number") @db.VarChar(30)
+  driverLicenseExpiresAt DateTime?          @map("driver_license_expires_at") @db.Date
+  membershipId           Int?               @map("membership_id") @db.UnsignedInt
+  isActive               Boolean            @default(true) @map("is_active")
+  createdAt              DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt              DateTime           @updatedAt @map("updated_at") @db.DateTime(3)
+  company                Company            @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  branch                 Branch             @relation(fields: [branchId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  membership             CompanyMembership? @relation(fields: [membershipId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  responsibleVehicles    Vehicle[]
+
+  @@unique([companyId, code], map: "employees_company_code_key")
+  @@unique([companyId, dui], map: "employees_company_dui_key")
+  @@unique([membershipId, companyId], map: "employees_membership_company_key")
+  @@unique([id, companyId], map: "employees_id_company_key")
+  @@index([companyId, isActive, lastNames], map: "employees_company_active_name_idx")
+  @@index([companyId, isDriver, isActive], map: "employees_company_driver_idx")
+  @@index([branchId, companyId], map: "employees_branch_company_idx")
+  @@map("employees")
+}
+
+/// ERS v1.1 §6.10.3 — vehículos de la flota.
+model Vehicle {
+  id                    Int              @id @default(autoincrement()) @db.UnsignedInt
+  companyId             Int              @map("company_id") @db.UnsignedInt
+  code                  String           @db.VarChar(50)
+  plate                 String           @db.VarChar(15)
+  brand                 String           @db.VarChar(80)
+  model                 String           @db.VarChar(80)
+  year                  Int?             @db.UnsignedSmallInt
+  vehicleType           VehicleType      @map("vehicle_type")
+  capacityKg            Decimal?         @map("capacity_kg") @db.Decimal(12, 2)
+  responsibleEmployeeId Int?             @map("responsible_employee_id") @db.UnsignedInt
+  baseWarehouseId       Int              @map("base_warehouse_id") @db.UnsignedInt
+  isActive              Boolean          @default(true) @map("is_active")
+  createdAt             DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt             DateTime         @updatedAt @map("updated_at") @db.DateTime(3)
+  company               Company          @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  responsibleEmployee   Employee?        @relation(fields: [responsibleEmployeeId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  baseWarehouse         Warehouse        @relation(fields: [baseWarehouseId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  vehicleLocation       VehicleLocation?
+
+  @@unique([companyId, code], map: "vehicles_company_code_key")
+  @@unique([companyId, plate], map: "vehicles_company_plate_key")
+  @@unique([id, companyId], map: "vehicles_id_company_key")
+  @@index([companyId, isActive, plate], map: "vehicles_company_active_plate_idx")
+  @@index([responsibleEmployeeId, companyId], map: "vehicles_responsible_company_idx")
+  @@index([baseWarehouseId, companyId], map: "vehicles_base_warehouse_company_idx")
+  @@map("vehicles")
+}
+
+/// ERS v1.1 §6.9.9.1 — ubicación de tránsito única por vehículo.
+model VehicleLocation {
+  id                Int                @id @default(autoincrement()) @db.UnsignedInt
+  companyId         Int                @map("company_id") @db.UnsignedInt
+  vehicleId         Int                @map("vehicle_id") @db.UnsignedInt
+  warehouseId       Int                @map("warehouse_id") @db.UnsignedInt
+  isActive          Boolean            @default(true) @map("is_active")
+  createdAt         DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.DateTime(3)
+  company           Company            @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  vehicle           Vehicle            @relation(fields: [vehicleId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  warehouse         Warehouse          @relation(fields: [warehouseId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  inventoryLocation InventoryLocation?
+
+  @@unique([vehicleId, companyId], map: "vehicle_locations_vehicle_company_key")
+  @@unique([id, companyId], map: "vehicle_locations_id_company_key")
+  @@index([warehouseId, companyId], map: "vehicle_locations_warehouse_company_idx")
+  @@map("vehicle_locations")
+}
+
+/// ERS v1.1 §6.9.9.2 — catálogo unificado de ubicaciones de inventario.
+/// Exactamente una referencia: locationId (WAREHOUSE) o vehicleLocationId (VEHICLE),
+/// garantizado por un CHECK en la migración. Las filas WAREHOUSE se rellenan en la Etapa 2.
+model InventoryLocation {
+  id                Int                   @id @default(autoincrement()) @db.UnsignedInt
+  companyId         Int                   @map("company_id") @db.UnsignedInt
+  locationType      InventoryLocationType @map("location_type")
+  locationId        Int?                  @map("location_id") @db.UnsignedInt
+  vehicleLocationId Int?                  @map("vehicle_location_id") @db.UnsignedInt
+  isActive          Boolean               @default(true) @map("is_active")
+  createdAt         DateTime              @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime              @updatedAt @map("updated_at") @db.DateTime(3)
+  company           Company               @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  location          Location?             @relation(fields: [locationId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
+  vehicleLocation   VehicleLocation?      @relation(fields: [vehicleLocationId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([locationId, companyId], map: "inventory_locations_location_company_key")
+  @@unique([vehicleLocationId, companyId], map: "inventory_locations_vehicle_location_company_key")
+  @@unique([id, companyId], map: "inventory_locations_id_company_key")
+  @@index([companyId, locationType, isActive], map: "inventory_locations_company_type_idx")
+  @@map("inventory_locations")
 }
