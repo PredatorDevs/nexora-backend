@@ -164,8 +164,13 @@ export function createInventoryRepository(prisma) {
         update: { quantity: { increment: amount } },
       });
     },
-    countLabelPrints(companyId, inventoryLotId, client = prisma) {
-      return client.inventoryLabelPrint.count({ where: { companyId, inventoryLotId } });
+    /** Viñetas generadas por primera vez (excluye reimpresiones, que llevan motivo). */
+    async sumGeneratedLabels(companyId, inventoryLotId, client = prisma) {
+      const result = await client.inventoryLabelPrint.aggregate({
+        where: { companyId, inventoryLotId, reprintReason: null },
+        _sum: { quantityPrinted: true },
+      });
+      return result._sum.quantityPrinted ?? 0;
     },
     createLabelPrint(data, client = prisma) {
       return client.inventoryLabelPrint.create({ data });

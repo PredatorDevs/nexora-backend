@@ -95,8 +95,12 @@ Los traslados internos no modifican estos valores.
 
 ### `inventory_label_prints`
 
-Registra cada impresión: lote, cantidad, usuario y fecha. Si ya existió una
-impresión para el lote, toda reimpresión exige un motivo. La etiqueta utiliza el
+Registra cada impresión: lote, cantidad, usuario y fecha. Cada lote requiere
+**una viñeta por unidad base** (`ceil(stock_quantity)`; una fracción cuenta como
+una viñeta adicional). Mientras falten viñetas, cada impresión se registra sin
+motivo y no puede exceder las pendientes (se permiten varias impresiones, p. ej.
+por el límite de 1000 por PDF). Con todas generadas, toda impresión es una
+reimpresión: exige motivo y no suma al total generado. La etiqueta utiliza el
 código interno del producto como código de barras y muestra el lote y la fecha
 de recepción.
 
@@ -118,7 +122,10 @@ Por cada detalle pendiente se ejecutan atómicamente estos pasos:
 3. Registrar un movimiento `PURCHASE_RECEIPT` en la zona lógica de recepción.
 4. Actualizar el costo promedio global del producto.
 
-La ubicación física se asigna después. Al ubicar una cantidad se registra una
+La ubicación física se asigna después y **solo cuando todas las viñetas del lote
+fueron generadas**; de lo contrario la API responde `409` con
+`details.labelsRequired` y `details.labelsGenerated`. `GET /inventory/lots/:id`
+expone ambos valores. Al ubicar una cantidad se registra una
 salida de la zona de recepción y una entrada en la ubicación seleccionada. La
 ubicación debe pertenecer al mismo almacén de la recepción y la suma asignada no
 puede exceder la cantidad del lote.
@@ -166,6 +173,7 @@ La API valida permisos independientemente de la visibilidad del menú.
 - Nunca se acepta un identificador perteneciente a otra compañía.
 - Un detalle de recepción solo puede originar un lote.
 - No se asigna a ubicaciones más cantidad que la disponible en el lote.
+- No se asigna a ubicaciones un lote sin todas sus viñetas generadas.
 - La ubicación inicial pertenece al almacén de la recepción.
 - El Kardex se agrega; no se modifica ni elimina.
 - Saldos, movimiento y costo promedio se actualizan en una transacción.

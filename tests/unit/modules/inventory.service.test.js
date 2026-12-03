@@ -1,6 +1,10 @@
 import { Prisma } from '@prisma/client';
 import { describe, expect, it, vi } from 'vitest';
-import { createInventoryService } from '../../../src/modules/inventory/inventory.service.js';
+import { createInventoryService, requiredLabels } from '../../../src/modules/inventory/inventory.service.js';
+
+vi.mock('../../../src/modules/inventory/inventory-label-pdf.js', () => ({
+  createInventoryLabelsPdf: vi.fn().mockResolvedValue(Buffer.from('pdf')),
+}));
 
 const d = (value) => new Prisma.Decimal(value);
 const purchase = (overrides = {}) => ({
@@ -55,7 +59,9 @@ function setup(value) {
     }),
     findLocation: vi.fn().mockResolvedValue({ id: 21, warehouseId: 7, code: 'A-1-1-1' }),
     upsertLocationBalance: vi.fn().mockResolvedValue({}),
-    findLot: vi.fn().mockResolvedValue({ id: 31 }),
+    findLot: vi.fn().mockResolvedValue({ id: 31, code: 'LOT-000031', stockQuantity: d(12) }),
+    sumGeneratedLabels: vi.fn().mockResolvedValue(12),
+    createLabelPrint: vi.fn().mockResolvedValue({}),
     listStock: vi.fn().mockResolvedValue({ items: [{ id: 1 }], total: 1 }),
     listKardex: vi.fn().mockResolvedValue({
       items: [{ id: 41n, reversalOfMovementId: 40n }], total: 1,
@@ -143,6 +149,45 @@ describe('inventory service', () => {
       message: expect.stringContaining('Solo quedan 9'),
     });
     expect(repository.upsertLocationBalance).not.toHaveBeenCalled();
+  });
+
+  it('requires one label per base unit, rounding fractions up', () => {
+    expect(requiredLabels({ stockQuantity: d(12) })).toBe(12);
+    expect(requiredLabels({ stockQuantity: d('2.5') })).toBe(3);
+  });
+
+  it('blocks location assignment until every label has been generated', async () => {
+    const { repository, service } = setup(purchase());
+    repository.sumGeneratedLabels.mockResolvedValue(5);
+    await expect(service.assignLocation(3, 31, {
+      locationId: 21, quantity: 4,
+    }, { actorUserId: 5 })).rejects.toMatchObject({
+      statusCode: 409,
+      message: expect.stringContaining('faltan 7 de 12'),
+    });
+    expect(repository.upsertLocationBalance).not.toHaveBeenCalled();
+    expect(repository.createMovement).not.toHaveBeenCalled();
+  });
+
+  it('completes pending labels without a reason and caps them at the pending amount', async () => {
+    const { repository, service } = setup(purchase());
+    repository.sumGeneratedLabels.mockResolvedValue(5);
+    await expect(service.printLabels(3, 31, { quantity: 8 }, { actorUserId: 5 }))
+      .rejects.toMatchObject({ message: expect.stringContaining('Solo faltan 7') });
+    await service.printLabels(3, 31, { quantity: 7, reprintReason: 'ignorado' }, { actorUserId: 5 });
+    expect(repository.createLabelPrint).toHaveBeenCalledWith(expect.objectContaining({
+      quantityPrinted: 7, reprintReason: null,
+    }));
+  });
+
+  it('requires a reason to reprint once all labels exist', async () => {
+    const { repository, service } = setup(purchase());
+    await expect(service.printLabels(3, 31, { quantity: 1 }, { actorUserId: 5 }))
+      .rejects.toMatchObject({ statusCode: 400 });
+    await service.printLabels(3, 31, { quantity: 1, reprintReason: 'Viñeta dañada' }, { actorUserId: 5 });
+    expect(repository.createLabelPrint).toHaveBeenCalledWith(expect.objectContaining({
+      reprintReason: 'Viñeta dañada',
+    }));
   });
 
   it('serializes bigint movement identifiers in Kardex responses', async () => {

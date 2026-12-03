@@ -10,6 +10,8 @@ const quantity = (value) => decimal(value).toDecimalPlaces(4, Prisma.Decimal.ROU
 const money = (value) => decimal(value).toDecimalPlaces(6, Prisma.Decimal.ROUND_HALF_UP);
 const invalid = (message, statusCode = 409, details) =>
   new AppError({ code: errorCodes.validation, message, statusCode, details });
+// Una viñeta por unidad base; una fracción (p. ej. 2.5 kg) requiere una viñeta adicional.
+export const requiredLabels = (lot) => Math.ceil(Number(lot.stockQuantity));
 const closedRetaceo = (purchase) => purchase.retaceos?.[0] ?? null;
 
 function readiness(purchase) {
@@ -64,13 +66,21 @@ export function createInventoryService({ repository, runInTransaction, generateC
     async getLot(companyId, id) {
       const lot = await repository.findLot(companyId, id);
       if (!lot) throw new AppError({ code: errorCodes.notFound, message: 'No se encontró el lote solicitado.', statusCode: 404 });
-      return lot;
+      const labelsGenerated = await repository.sumGeneratedLabels(companyId, lot.id);
+      return { ...lot, labelsRequired: requiredLabels(lot), labelsGenerated };
     },
     async assignLocation(companyId, lotId, input, context) {
       return runInTransaction(async (client) => {
         const lot = await repository.lockLot(companyId, lotId, client);
         if (!lot) throw new AppError({ code: errorCodes.notFound, message: 'No se encontró el lote solicitado.', statusCode: 404 });
         if (lot.status !== 'AVAILABLE') throw invalid('Solo los lotes disponibles pueden asignarse a ubicaciones.');
+        const labelsRequired = requiredLabels(lot);
+        const labelsGenerated = await repository.sumGeneratedLabels(companyId, lot.id, client);
+        if (labelsGenerated < labelsRequired)
+          throw invalid(
+            `Debes generar todas las viñetas del lote antes de ubicarlo: faltan ${labelsRequired - labelsGenerated} de ${labelsRequired}.`,
+            409, { labelsRequired, labelsGenerated },
+          );
         const location = await repository.findLocation(companyId, input.locationId, client);
         if (!location) throw invalid('La ubicación seleccionada no existe o está inactiva.', 404);
         if (location.warehouseId !== lot.purchaseDetail.purchase.warehouseId)
@@ -98,18 +108,24 @@ export function createInventoryService({ repository, runInTransaction, generateC
           quantityIn: amount, quantityOut: decimal(0),
           reason: `Ubicación inicial en ${location.code}`,
         }, client);
-        return repository.findLot(companyId, lot.id, client);
+        const updated = await repository.findLot(companyId, lot.id, client);
+        return { ...updated, labelsRequired, labelsGenerated };
       });
     },
     async printLabels(companyId, lotId, input, context) {
       const lot = await this.getLot(companyId, lotId);
-      const previous = await repository.countLabelPrints(companyId, lotId);
-      if (previous > 0 && !input.reprintReason)
-        throw invalid('Debes indicar el motivo de reimpresión de las etiquetas.', 400);
+      // Mientras falten viñetas, cada impresión completa la generación (sin motivo).
+      // Con todas generadas, cualquier impresión es reimpresión y exige motivo.
+      const pending = lot.labelsRequired - lot.labelsGenerated;
+      const isReprint = pending <= 0;
+      if (isReprint && !input.reprintReason)
+        throw invalid('Todas las viñetas del lote ya fueron generadas. Indica el motivo de reimpresión.', 400);
+      if (!isReprint && input.quantity > pending)
+        throw invalid(`Solo faltan ${pending} viñetas por generar para este lote.`, 400);
       const buffer = await createInventoryLabelsPdf(lot, input.quantity);
       await repository.createLabelPrint({
         companyId, inventoryLotId: lot.id, quantityPrinted: input.quantity,
-        reprintReason: input.reprintReason ?? null, printedByUserId: context.actorUserId,
+        reprintReason: isReprint ? input.reprintReason : null, printedByUserId: context.actorUserId,
       });
       return { buffer, filename: `etiquetas-${lot.code}.pdf` };
     },
