@@ -1,4 +1,5 @@
 import { provisionFinalConsumer } from '../../src/modules/customers/final-consumer.js';
+import { provisionDefaultPriceList } from '../../src/modules/pricing/default-price-list.js';
 import { provisionCompanyRoles } from '../../src/modules/company-access/company-role-templates.js';
 
 export async function seedCompanyRoles(prisma) {
@@ -7,6 +8,7 @@ export async function seedCompanyRoles(prisma) {
     await prisma.$transaction(async (transaction) => {
       await provisionCompanyRoles(transaction, company.id);
       await provisionFinalConsumer(transaction, company.id);
+      await provisionDefaultPriceList(transaction, company.id);
     });
   }
   return companies.length;

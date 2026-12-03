@@ -48,6 +48,11 @@ import { createEmployeesService } from './modules/employees/employees.service.js
 import { createCustomersRepository } from './modules/customers/customers.repository.js';
 import { createCustomersService } from './modules/customers/customers.service.js';
 import { provisionFinalConsumer } from './modules/customers/final-consumer.js';
+import { createPriceListsRepository } from './modules/pricing/price-lists.repository.js';
+import { createPriceListsService } from './modules/pricing/price-lists.service.js';
+import { createProductPricesRepository } from './modules/pricing/product-prices.repository.js';
+import { createProductPricesService } from './modules/pricing/product-prices.service.js';
+import { provisionDefaultPriceList } from './modules/pricing/default-price-list.js';
 import { createVehiclesRepository } from './modules/vehicles/vehicles.repository.js';
 import { createVehiclesService } from './modules/vehicles/vehicles.service.js';
 import { createLocationsRepository } from './modules/locations/locations.repository.js';
@@ -161,6 +166,7 @@ const companiesService = createCompaniesService({
   provisionWarehouseCategories,
   provisionExpenseTypes,
   provisionFinalConsumer: (client, companyId) => provisionFinalConsumer(client, companyId),
+  provisionDefaultPriceList: (client, companyId) => provisionDefaultPriceList(client, companyId),
 });
 const companyAccessService = createCompanyAccessService({
   repository: createCompanyAccessRepository(prisma),
@@ -189,6 +195,16 @@ const employeesService = createEmployeesService({
 });
 const customersService = createCustomersService({
   repository: createCustomersRepository(prisma),
+  entityChangeService,
+  runInTransaction,
+});
+const priceListsService = createPriceListsService({
+  repository: createPriceListsRepository(prisma),
+  entityChangeService,
+  runInTransaction,
+});
+const productPricesService = createProductPricesService({
+  repository: createProductPricesRepository(prisma),
   entityChangeService,
   runInTransaction,
 });
@@ -311,6 +327,8 @@ const app = createApp({
     employees: employeesService,
     vehicles: vehiclesService,
     customers: customersService,
+    priceLists: priceListsService,
+    productPrices: productPricesService,
     locations: locationsService,
     suppliers: suppliersService,
     brands: brandsService,

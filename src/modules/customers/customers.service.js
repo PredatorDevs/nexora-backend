@@ -16,7 +16,7 @@ const invalid = (message, fields) => new AppError({
 const conflict = (message) => new AppError({ code: errorCodes.conflict, message, statusCode: 409 });
 
 /** Campos editables del cliente genérico "Consumidor final" (RN-CLI-003). */
-const finalConsumerEditable = new Set(['email', 'phone', 'notes']);
+const finalConsumerEditable = new Set(['email', 'phone', 'notes', 'priceListId']);
 const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 
 /**
@@ -79,6 +79,8 @@ export function createCustomersService({
     }
     if (data.economicActivityId && !value.economicActivity)
       throw invalid('The selected economic activity does not exist or is inactive.', ['economicActivityId']);
+    if (data.priceListId && !value.priceList)
+      throw invalid('The selected price list does not exist or is inactive.', ['priceListId']);
   }
   const record = (entityType, companyId, oldValue, newValue, context, metadata, client) => {
     const snapshot = entityType === entityTypes.customer ? customerSnapshot : customerContactSnapshot;
@@ -146,7 +148,7 @@ export function createCustomersService({
       for (const key of ['documentNumber', 'nrc', 'exemptionReference', 'creditDays'])
         if (!has(payload, key) && normalized[key] !== existing[key]) payload[key] = normalized[key];
       return runInTransaction(async (client) => {
-        if (!existing.isFinalConsumer) await validateReferences(companyId, normalized, false, client);
+        await validateReferences(companyId, normalized, false, client);
         const updated = await repository.updateCustomer(companyId, customerId, new Date(expectedUpdatedAt), payload, client);
         if (!updated) throw concurrencyConflict('customer', existing.updatedAt);
         await record(entityTypes.customer, companyId, existing, updated, context, null, client);

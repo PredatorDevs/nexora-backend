@@ -23,6 +23,7 @@ export const businessCodeEntities = Object.freeze({
   employee: 'employee',
   vehicle: 'vehicle',
   customer: 'customer',
+  priceList: 'price_list',
 });
 
 const definitions = Object.freeze({
@@ -50,6 +51,7 @@ const definitions = Object.freeze({
   [businessCodeEntities.employee]: { prefix: 'EMP', scope: 'company' },
   [businessCodeEntities.vehicle]: { prefix: 'VEH', scope: 'company' },
   [businessCodeEntities.customer]: { prefix: 'CLI', scope: 'company' },
+  [businessCodeEntities.priceList]: { prefix: 'LP', scope: 'company' },
 });
 
 export async function generateBusinessCode(

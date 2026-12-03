@@ -319,6 +319,9 @@ model User {
   inventoryAdjustmentsCreated      InventoryAdjustment[]            @relation("InventoryAdjustmentCreatedBy")
   inventoryAdjustmentsApproved     InventoryAdjustment[]            @relation("InventoryAdjustmentApprovedBy")
   inventoryAdjustmentsCancelled    InventoryAdjustment[]            @relation("InventoryAdjustmentCancelledBy")
+  requestedProductPrices           ProductPrice[]                   @relation("ProductPriceRequestedBy")
+  approvedProductPrices            ProductPrice[]                   @relation("ProductPriceApprovedBy")
+  rejectedProductPrices            ProductPrice[]                   @relation("ProductPriceRejectedBy")
 
   @@index([status], map: "users_status_idx")
   @@map("users")
@@ -658,6 +661,8 @@ model Company {
   inventoryLocations                    InventoryLocation[]
   customers                             Customer[]
   customerContacts                      CustomerContact[]
+  priceLists                            PriceList[]
+  productPrices                         ProductPrice[]
 
   @@index([status, legalName], map: "companies_status_legal_name_idx")
   @@index([countryId], map: "companies_country_id_idx")
@@ -777,6 +782,7 @@ model Product {
   inventoryLots            InventoryLot[]
   inventoryMovements       InventoryMovement[]
   inventoryCostAverages    InventoryCostAverage[]
+  prices                   ProductPrice[]
 
   @@unique([uuid], map: "products_uuid_key")
   @@unique([companyId, internalCode], map: "products_company_internal_code_key")
@@ -2377,6 +2383,8 @@ model Customer {
   municipality            Municipality?         @relation(fields: [municipalityId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   district                District?             @relation(fields: [districtId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   contacts                CustomerContact[]
+  priceListId             Int?                  @map("price_list_id") @db.UnsignedInt
+  priceList               PriceList?            @relation(fields: [priceListId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
 
   @@unique([companyId, code], map: "customers_company_code_key")
   @@unique([companyId, documentType, documentNumber], map: "customers_company_document_key")
@@ -2384,6 +2392,7 @@ model Customer {
   @@unique([id, companyId], map: "customers_id_company_key")
   @@index([companyId, isActive, legalName], map: "customers_company_active_name_idx")
   @@index([companyId, isFinalConsumer], map: "customers_company_final_consumer_idx")
+  @@index([priceListId, companyId], map: "customers_price_list_company_idx")
   @@index([economicActivityId], map: "customers_economic_activity_id_idx")
   @@index([countryId], map: "customers_country_id_idx")
   @@index([departmentId], map: "customers_department_id_idx")
@@ -2413,4 +2422,75 @@ model CustomerContact {
   @@index([companyId, customerId, isActive, isPrimary], map: "customer_contacts_customer_active_primary_idx")
   @@index([customerId, companyId], map: "customer_contacts_customer_company_idx")
   @@map("customer_contacts")
+}
+
+enum ProductPriceStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  SUPERSEDED
+}
+
+/// ERS v1.1 §6.12.2
+model PriceList {
+  id            Int            @id @default(autoincrement()) @db.UnsignedInt
+  companyId     Int            @map("company_id") @db.UnsignedInt
+  code          String         @db.VarChar(50)
+  name          String         @db.VarChar(120)
+  description   String?        @db.VarChar(500)
+  isDefault     Boolean        @default(false) @map("is_default")
+  isActive      Boolean        @default(true) @map("is_active")
+  createdAt     DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt     DateTime       @updatedAt @map("updated_at") @db.DateTime(3)
+  company       Company        @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  productPrices ProductPrice[]
+  customers     Customer[]
+
+  @@unique([companyId, code], map: "price_lists_company_code_key")
+  @@unique([companyId, name], map: "price_lists_company_name_key")
+  @@unique([id, companyId], map: "price_lists_id_company_key")
+  @@index([companyId, isActive, isDefault], map: "price_lists_company_active_default_idx")
+  @@map("price_lists")
+}
+
+/// ERS v1.1 §6.12.3 — precios sin IVA en la unidad de venta del producto.
+model ProductPrice {
+  id                 Int                @id @default(autoincrement()) @db.UnsignedInt
+  companyId          Int                @map("company_id") @db.UnsignedInt
+  priceListId        Int                @map("price_list_id") @db.UnsignedInt
+  productId          Int                @map("product_id") @db.UnsignedInt
+  unitPrice          Decimal            @map("unit_price") @db.Decimal(18, 6)
+  minUnitPrice       Decimal            @map("min_unit_price") @db.Decimal(18, 6)
+  referenceCost      Decimal            @map("reference_cost") @db.Decimal(18, 6)
+  marginPercent      Decimal?           @map("margin_percent") @db.Decimal(9, 4)
+  belowCostConfirmed Boolean            @default(false) @map("below_cost_confirmed")
+  status             ProductPriceStatus @default(PENDING_APPROVAL)
+  notes              String?            @db.Text
+  validFrom          DateTime?          @map("valid_from") @db.DateTime(3)
+  validTo            DateTime?          @map("valid_to") @db.DateTime(3)
+  requestedByUserId  Int                @map("requested_by_user_id") @db.UnsignedInt
+  approvedByUserId   Int?               @map("approved_by_user_id") @db.UnsignedInt
+  rejectedByUserId   Int?               @map("rejected_by_user_id") @db.UnsignedInt
+  rejectionReason    String?            @map("rejection_reason") @db.Text
+  approvedAt         DateTime?          @map("approved_at") @db.DateTime(3)
+  rejectedAt         DateTime?          @map("rejected_at") @db.DateTime(3)
+  createdAt          DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt          DateTime           @updatedAt @map("updated_at") @db.DateTime(3)
+  company            Company            @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  priceList          PriceList          @relation(fields: [priceListId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  product            Product            @relation(fields: [productId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  requestedBy        User               @relation("ProductPriceRequestedBy", fields: [requestedByUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  approvedBy         User?              @relation("ProductPriceApprovedBy", fields: [approvedByUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  rejectedBy         User?              @relation("ProductPriceRejectedBy", fields: [rejectedByUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([id, companyId], map: "product_prices_id_company_key")
+  @@index([companyId, priceListId, productId, status], map: "product_prices_list_product_status_idx")
+  @@index([priceListId, companyId], map: "product_prices_price_list_company_idx")
+  @@index([productId, companyId], map: "product_prices_product_company_idx")
+  @@index([companyId, status, createdAt], map: "product_prices_company_status_created_idx")
+  @@index([requestedByUserId], map: "product_prices_requested_by_idx")
+  @@index([approvedByUserId], map: "product_prices_approved_by_idx")
+  @@index([rejectedByUserId], map: "product_prices_rejected_by_idx")
+  @@map("product_prices")
 }

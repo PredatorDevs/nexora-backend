@@ -43,6 +43,7 @@ export function createCompaniesService({
   provisionWarehouseCategories = async () => {},
   provisionExpenseTypes = async () => {},
   provisionFinalConsumer = async () => {},
+  provisionDefaultPriceList = async () => {},
   generateCode = generateBusinessCode,
 }) {
   async function validateReferences(data, client) {
@@ -160,6 +161,7 @@ export function createCompaniesService({
           await provisionWarehouseCategories(client, created.id);
           await provisionExpenseTypes(client, created.id);
           await provisionFinalConsumer(client, created.id);
+          await provisionDefaultPriceList(client, created.id);
           await recordChange(
             {
               operation: entityChangeOperations.create,

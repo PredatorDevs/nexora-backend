@@ -30,6 +30,7 @@ const customerFields = {
   defaultPaymentCondition: z.enum(paymentConditions).default('CASH'),
   creditDays: z.number().int().min(0).max(365).default(0),
   creditLimit: z.coerce.number().min(0).max(1e15).default(0),
+  priceListId: id.nullable().optional(),
   notes: nullableString(5000),
 };
 const contactFields = {

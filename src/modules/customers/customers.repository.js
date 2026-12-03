@@ -4,8 +4,9 @@ const customerSelect = {
   taxpayerType: true, economicActivityId: true, isWithholdingAgent: true, isVatExempt: true,
   exemptionReference: true, countryId: true, departmentId: true, municipalityId: true,
   districtId: true, addressLine: true, email: true, phone: true, defaultPaymentCondition: true,
-  creditDays: true, creditLimit: true, notes: true, isActive: true, createdAt: true, updatedAt: true,
+  creditDays: true, creditLimit: true, priceListId: true, notes: true, isActive: true, createdAt: true, updatedAt: true,
   economicActivity: { select: { id: true, code: true, name: true } },
+  priceList: { select: { id: true, code: true, name: true, isActive: true } },
   country: { select: { id: true, name: true, abbreviation: true } },
   department: { select: { id: true, name: true } },
   municipality: { select: { id: true, name: true } },
@@ -47,8 +48,8 @@ export function createCustomersRepository(prisma) {
     findFinalConsumer(companyId, client = prisma) {
       return client.customer.findFirst({ where: { companyId, isFinalConsumer: true }, select: customerSelect });
     },
-    async findReferences(companyId, { countryId, departmentId, municipalityId, districtId, economicActivityId }, client = prisma) {
-      const [company, country, district, economicActivity] = await Promise.all([
+    async findReferences(companyId, { countryId, departmentId, municipalityId, districtId, economicActivityId, priceListId }, client = prisma) {
+      const [company, country, district, economicActivity, priceList] = await Promise.all([
         client.company.findUnique({ where: { id: companyId }, select: { id: true, status: true, countryId: true } }),
         client.country.findFirst({ where: { id: countryId, isActive: true }, select: { id: true, abbreviation: true } }),
         departmentId && municipalityId && districtId
@@ -63,8 +64,11 @@ export function createCustomersRepository(prisma) {
         economicActivityId
           ? client.economicActivity.findFirst({ where: { id: economicActivityId, isActive: true }, select: { id: true } })
           : Promise.resolve(null),
+        priceListId
+          ? client.priceList.findFirst({ where: { id: priceListId, companyId, isActive: true }, select: { id: true } })
+          : Promise.resolve(null),
       ]);
-      return { company, country, district, economicActivity };
+      return { company, country, district, economicActivity, priceList };
     },
     createCustomer(companyId, data, client = prisma) {
       return client.customer.create({ data: { companyId, ...data }, select: customerSelect });

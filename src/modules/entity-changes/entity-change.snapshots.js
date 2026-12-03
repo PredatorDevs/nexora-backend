@@ -677,7 +677,7 @@ export function customerSnapshot(value) {
     districtId: value.districtId, addressLine: value.addressLine,
     email: value.email, phone: value.phone,
     defaultPaymentCondition: value.defaultPaymentCondition, creditDays: value.creditDays,
-    creditLimit: value.creditLimit?.toString(), notes: value.notes, isActive: value.isActive,
+    creditLimit: value.creditLimit?.toString(), priceListId: value.priceListId, notes: value.notes, isActive: value.isActive,
     createdAt: iso(value.createdAt), updatedAt: iso(value.updatedAt),
   };
 }
@@ -688,6 +688,29 @@ export function customerContactSnapshot(value) {
     id: value.id, companyId: value.companyId, customerId: value.customerId,
     fullName: value.fullName, jobTitle: value.jobTitle, phone: value.phone, email: value.email,
     isPrimary: value.isPrimary, notes: value.notes, isActive: value.isActive,
+    createdAt: iso(value.createdAt), updatedAt: iso(value.updatedAt),
+  };
+}
+
+export function priceListSnapshot(value) {
+  if (!value) return null;
+  return {
+    id: value.id, companyId: value.companyId, code: value.code, name: value.name,
+    description: value.description, isDefault: value.isDefault, isActive: value.isActive,
+    createdAt: iso(value.createdAt), updatedAt: iso(value.updatedAt),
+  };
+}
+
+export function productPriceSnapshot(value) {
+  if (!value) return null;
+  return {
+    id: value.id, companyId: value.companyId, priceListId: value.priceListId, productId: value.productId,
+    unitPrice: value.unitPrice?.toString(), minUnitPrice: value.minUnitPrice?.toString(),
+    referenceCost: value.referenceCost?.toString(), marginPercent: value.marginPercent?.toString() ?? null,
+    belowCostConfirmed: value.belowCostConfirmed, status: value.status,
+    validFrom: iso(value.validFrom), validTo: iso(value.validTo),
+    requestedByUserId: value.requestedByUserId, approvedByUserId: value.approvedByUserId,
+    rejectedByUserId: value.rejectedByUserId, rejectionReason: value.rejectionReason,
     createdAt: iso(value.createdAt), updatedAt: iso(value.updatedAt),
   };
 }
