@@ -45,17 +45,35 @@ PENDING | AVAILABLE | DEPLETED | CANCELLED
 
 Los lotes creados por el flujo actual quedan `AVAILABLE`.
 
+### `inventory_locations` (ERS v1.1 §6.9.9.2)
+
+Catálogo unificado de ubicaciones de inventario. Cada fila referencia
+exactamente una ubicación física de almacén (`location_type = WAREHOUSE`,
+`location_id`) o la ubicación de tránsito de un vehículo (`VEHICLE`,
+`vehicle_location_id`); lo garantiza un CHECK. Se crea en la misma transacción
+que la ubicación física o el vehículo y sigue su estado `is_active`. La migración
+`20261204000000_unified_inventory_locations` creó la fila WAREHOUSE de cada
+ubicación existente.
+
 ### `inventory_location_details`
 
-Es el saldo actual de un lote en una ubicación. Existe un único registro por
-`(company_id, inventory_lot_id, location_id)`. No sustituye al Kardex: representa
-el estado vigente y se actualiza de forma transaccional con sus movimientos.
+Es el saldo actual de un lote en una ubicación de inventario. Existe un único
+registro por `(company_id, inventory_lot_id, inventory_location_id)`. No sustituye
+al Kardex: representa el estado vigente y se actualiza de forma transaccional con
+sus movimientos. Almacén y sucursal se obtienen de la ubicación física asociada.
 
 ### `inventory_movements`
 
 Es el historial auditable y cronológico. Registra producto, lote, almacén,
-ubicación opcional, entrada, salida, costo, documento de origen y usuario que
-confirmó la operación.
+ubicación de inventario, entrada, salida, costo, documento de origen y usuario que
+confirmó la operación. `inventory_location_id` nulo representa la zona lógica de
+recepción del almacén (mercancía ingresada y aún no ubicada); por eso
+`warehouse_id` se conserva en el movimiento.
+
+Los servicios siguen operando con la ubicación física (`locationId`); los
+repositorios la traducen a `inventory_location_id` mediante
+`src/modules/inventory/inventory-locations.js`, y las respuestas de la API
+conservan los campos `location` y `locationId` (más `inventoryLocationId`).
 
 Tipos preparados en el esquema:
 

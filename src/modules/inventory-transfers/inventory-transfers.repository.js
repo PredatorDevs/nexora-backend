@@ -1,3 +1,7 @@
+import {
+  flattenLocation, inventoryLocationSelect, warehouseInventoryLocationId, withInventoryLocation,
+} from '../inventory/inventory-locations.js';
+
 const user = { id: true, displayName: true };
 const include = {
   sourceWarehouse: { select: { id: true, code: true, name: true, branch: { select: { id: true, code: true, name: true } } } },
@@ -37,14 +41,15 @@ export function createInventoryTransfersRepository(prisma) {
     findWarehouse(companyId, id, client = prisma) {
       return client.warehouse.findFirst({ where: { id, companyId, isActive: true }, select: { id: true } });
     },
-    findLocationBalance(companyId, lotId, locationId, client = prisma) {
-      return client.inventoryLocationDetail.findFirst({
-        where: { companyId, inventoryLotId: lotId, locationId },
+    async findLocationBalance(companyId, lotId, locationId, client = prisma) {
+      const balance = await client.inventoryLocationDetail.findFirst({
+        where: { companyId, inventoryLotId: lotId, inventoryLocation: { locationId } },
         include: {
           inventoryLot: { select: { id: true, unitCost: true, status: true, productId: true } },
-          location: { select: { id: true, warehouseId: true, isActive: true } },
+          inventoryLocation: inventoryLocationSelect({ id: true, warehouseId: true, isActive: true }),
         },
       });
+      return flattenLocation(balance);
     },
     findLocation(companyId, id, client = prisma) {
       return client.location.findFirst({ where: { id, companyId, isActive: true }, select: { id: true, warehouseId: true } });
@@ -58,21 +63,23 @@ export function createInventoryTransfersRepository(prisma) {
     transition(companyId, id, expectedUpdatedAt, from, data, client = prisma) {
       return client.inventoryTransfer.updateMany({ where: { id, companyId, updatedAt: expectedUpdatedAt, status: { in: from } }, data });
     },
-    decrementBalance(companyId, lotId, locationId, amount, client = prisma) {
+    async decrementBalance(companyId, lotId, locationId, amount, client = prisma) {
+      const inventoryLocationId = await warehouseInventoryLocationId(client, companyId, locationId);
       return client.inventoryLocationDetail.updateMany({
-        where: { companyId, inventoryLotId: lotId, locationId, quantity: { gte: amount } },
+        where: { companyId, inventoryLotId: lotId, inventoryLocationId, quantity: { gte: amount } },
         data: { quantity: { decrement: amount } },
       });
     },
-    incrementBalance(companyId, lotId, locationId, amount, client = prisma) {
+    async incrementBalance(companyId, lotId, locationId, amount, client = prisma) {
+      const inventoryLocationId = await warehouseInventoryLocationId(client, companyId, locationId);
       return client.inventoryLocationDetail.upsert({
-        where: { companyId_inventoryLotId_locationId: { companyId, inventoryLotId: lotId, locationId } },
-        create: { companyId, inventoryLotId: lotId, locationId, quantity: amount },
+        where: { companyId_inventoryLotId_inventoryLocationId: { companyId, inventoryLotId: lotId, inventoryLocationId } },
+        create: { companyId, inventoryLotId: lotId, inventoryLocationId, quantity: amount },
         update: { quantity: { increment: amount } },
       });
     },
-    createMovement(data, client = prisma) {
-      return client.inventoryMovement.create({ data });
+    async createMovement(data, client = prisma) {
+      return client.inventoryMovement.create({ data: await withInventoryLocation(client, data) });
     },
   };
 }

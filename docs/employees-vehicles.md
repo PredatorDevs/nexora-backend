@@ -37,9 +37,9 @@ Al crear un vehículo, en la **misma transacción**, se crean:
 2. su `inventory_location` con `location_type = VEHICLE`.
 
 `inventory_locations` exige exactamente una referencia según el tipo (CHECK
-`inventory_locations_single_reference_chk`). En esta etapa solo existen filas
-`VEHICLE`; la **Etapa 2** rellena las filas `WAREHOUSE` para cada `location` y
-repunta saldos y Kardex.
+`inventory_locations_single_reference_chk`). Desde la Etapa 2 cada ubicación
+física tiene también su fila `WAREHOUSE`, y saldos y Kardex apuntan a
+`inventory_location_id` (ver `inventory.md`).
 
 Cambiar el almacén base actualiza `vehicle_locations.warehouse_id`. Activar o
 desactivar el vehículo sincroniza `is_active` en sus dos ubicaciones.

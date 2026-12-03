@@ -22,23 +22,29 @@ const purchaseInclude = {
   },
 };
 
+import {
+  flattenLocation, inventoryLocationSelect, warehouseInventoryLocationId, withInventoryLocation,
+} from './inventory-locations.js';
+
 export function createInventoryRepository(prisma) {
   return {
     async listStock(companyId, query, client = prisma) {
       const where = {
         companyId, quantity: { gt: 0 },
-        ...(query.locationId ? { locationId: query.locationId } : {}),
         ...(query.lotId ? { inventoryLotId: query.lotId } : {}),
         ...(query.productId ? { inventoryLot: { productId: query.productId } } : {}),
-        ...((query.warehouseId || query.branchId) ? { location: {
-          ...(query.warehouseId ? { warehouseId: query.warehouseId } : {}),
-          ...(query.branchId ? { warehouse: { branchId: query.branchId } } : {}),
+        ...((query.locationId || query.warehouseId || query.branchId) ? { inventoryLocation: {
+          ...(query.locationId ? { locationId: query.locationId } : {}),
+          ...((query.warehouseId || query.branchId) ? { location: {
+            ...(query.warehouseId ? { warehouseId: query.warehouseId } : {}),
+            ...(query.branchId ? { warehouse: { branchId: query.branchId } } : {}),
+          } } : {}),
         } } : {}),
         ...(query.search ? { OR: [
           { inventoryLot: { code: { contains: query.search } } },
           { inventoryLot: { product: { internalCode: { contains: query.search } } } },
           { inventoryLot: { product: { name: { contains: query.search } } } },
-          { location: { code: { contains: query.search } } },
+          { inventoryLocation: { location: { code: { contains: query.search } } } },
         ] } : {}),
       };
       const [items, total] = await Promise.all([
@@ -51,21 +57,21 @@ export function createInventoryRepository(prisma) {
               stockUnit: { select: { id: true, code: true, name: true } },
               product: { select: { id: true, internalCode: true, sku: true, name: true } },
             } },
-            location: { select: {
+            inventoryLocation: inventoryLocationSelect({
               id: true, code: true, aisle: true, rack: true, level: true, position: true,
               warehouse: { select: { id: true, code: true, name: true, branch: { select: { id: true, code: true, name: true } } } },
-            } },
+            }),
           },
         }),
         client.inventoryLocationDetail.count({ where }),
       ]);
-      return { items, total };
+      return { items: items.map(flattenLocation), total };
     },
     async listKardex(companyId, query, client = prisma) {
       const where = {
         companyId,
         ...(query.movementType ? { movementType: query.movementType } : {}),
-        ...(query.locationId ? { locationId: query.locationId } : {}),
+        ...(query.locationId ? { inventoryLocation: { locationId: query.locationId } } : {}),
         ...(query.lotId ? { inventoryLotId: query.lotId } : {}),
         ...(query.productId ? { productId: query.productId } : {}),
         ...(query.warehouseId ? { warehouseId: query.warehouseId } : {}),
@@ -89,14 +95,14 @@ export function createInventoryRepository(prisma) {
             product: { select: { id: true, internalCode: true, name: true } },
             inventoryLot: { select: { id: true, code: true, stockUnit: { select: { code: true, name: true } } } },
             warehouse: { select: { id: true, code: true, name: true, branch: { select: { id: true, code: true, name: true } } } },
-            location: { select: { id: true, code: true } },
+            inventoryLocation: inventoryLocationSelect({ id: true, code: true }),
             confirmedBy: { select: { id: true, displayName: true } },
             reversals: { select: { id: true }, take: 1 },
           },
         }),
         client.inventoryMovement.count({ where }),
       ]);
-      return { items, total };
+      return { items: items.map(flattenLocation), total };
     },
     async listCosts(companyId, query, client = prisma) {
       const where = {
@@ -142,10 +148,11 @@ export function createInventoryRepository(prisma) {
         }),
         client.inventoryLot.count({ where }),
       ]);
-      return { items, total };
+      return { items: items.map((lot) => ({ ...lot, locationDetails: lot.locationDetails.map(flattenLocation) })), total };
     },
-    findLot(companyId, id, client = prisma) {
-      return client.inventoryLot.findFirst({ where: { id, companyId }, include: lotInclude });
+    async findLot(companyId, id, client = prisma) {
+      const lot = await client.inventoryLot.findFirst({ where: { id, companyId }, include: lotInclude });
+      return lot ? { ...lot, locationDetails: lot.locationDetails.map(flattenLocation) } : lot;
     },
     async lockLot(companyId, id, client = prisma) {
       await client.$queryRaw`SELECT id FROM inventory_lots WHERE id = ${id} AND company_id = ${companyId} FOR UPDATE`;
@@ -157,10 +164,11 @@ export function createInventoryRepository(prisma) {
         select: { id: true, warehouseId: true, code: true, capacity: true, capacityUnit: true },
       });
     },
-    upsertLocationBalance(companyId, inventoryLotId, locationId, amount, client = prisma) {
+    async upsertLocationBalance(companyId, inventoryLotId, locationId, amount, client = prisma) {
+      const inventoryLocationId = await warehouseInventoryLocationId(client, companyId, locationId);
       return client.inventoryLocationDetail.upsert({
-        where: { companyId_inventoryLotId_locationId: { companyId, inventoryLotId, locationId } },
-        create: { companyId, inventoryLotId, locationId, quantity: amount },
+        where: { companyId_inventoryLotId_inventoryLocationId: { companyId, inventoryLotId, inventoryLocationId } },
+        create: { companyId, inventoryLotId, inventoryLocationId, quantity: amount },
         update: { quantity: { increment: amount } },
       });
     },
@@ -198,8 +206,8 @@ export function createInventoryRepository(prisma) {
     createLot(data, client = prisma) {
       return client.inventoryLot.create({ data });
     },
-    createMovement(data, client = prisma) {
-      return client.inventoryMovement.create({ data });
+    async createMovement(data, client = prisma) {
+      return client.inventoryMovement.create({ data: await withInventoryLocation(client, data) });
     },
     async lockCostAverage(companyId, productId, client = prisma) {
       await client.inventoryCostAverage.upsert({
@@ -237,8 +245,8 @@ const lotInclude = {
     } },
   } },
   locationDetails: {
-    orderBy: { location: { code: 'asc' } },
-    include: { location: { select: { id: true, code: true, aisle: true, rack: true, level: true, position: true, warehouseId: true } } },
+    orderBy: { inventoryLocation: { location: { code: 'asc' } } },
+    include: { inventoryLocation: inventoryLocationSelect({ id: true, code: true, aisle: true, rack: true, level: true, position: true, warehouseId: true }) },
   },
   labelPrints: { orderBy: { printedAt: 'desc' }, take: 20, select: {
     quantityPrinted: true, reprintReason: true, printedAt: true,

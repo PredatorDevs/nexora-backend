@@ -83,8 +83,13 @@ export function createLocationsRepository(prisma) {
         },
       });
     },
-    create(companyId, data, client = prisma) {
-      return client.location.create({ data: { companyId, ...data }, select });
+    /** Crea la ubicación y su ubicación de inventario WAREHOUSE (ERS v1.1 §6.9.9.2). */
+    async create(companyId, data, client = prisma) {
+      const created = await client.location.create({ data: { companyId, ...data }, select });
+      await client.inventoryLocation.create({
+        data: { companyId, locationType: 'WAREHOUSE', locationId: created.id, isActive: created.isActive },
+      });
+      return created;
     },
     findCoordinateConflicts(
       companyId,
@@ -101,18 +106,36 @@ export function createLocationsRepository(prisma) {
       await client.location.createMany({
         data: data.map((value) => ({ companyId, ...value })),
       });
-      return client.location.findMany({
-        where: { companyId, code: { in: data.map(({ code }) => code) } },
+      // Los códigos LOC son únicos por almacén, no por empresa: filtrar también por almacén.
+      const created = await client.location.findMany({
+        where: {
+          companyId,
+          warehouseId: { in: [...new Set(data.map(({ warehouseId }) => warehouseId))] },
+          code: { in: data.map(({ code }) => code) },
+        },
         select,
         orderBy: { code: 'asc' },
       });
+      await client.inventoryLocation.createMany({
+        data: created.map((location) => ({
+          companyId, locationType: 'WAREHOUSE', locationId: location.id, isActive: location.isActive,
+        })),
+      });
+      return created;
     },
     async update(companyId, id, expectedUpdatedAt, data, client = prisma) {
       const result = await client.location.updateMany({
         where: { id, companyId, updatedAt: expectedUpdatedAt },
         data,
       });
-      return result.count === 1 ? this.find(companyId, id, client) : null;
+      if (result.count !== 1) return null;
+      if (data.isActive !== undefined) {
+        await client.inventoryLocation.updateMany({
+          where: { companyId, locationId: id },
+          data: { isActive: data.isActive },
+        });
+      }
+      return this.find(companyId, id, client);
     },
   };
 }

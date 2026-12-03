@@ -917,8 +917,6 @@ model Location {
   updatedAt                           DateTime                    @updatedAt @map("updated_at") @db.DateTime(3)
   company                             Company                     @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   warehouse                           Warehouse                   @relation(fields: [warehouseId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
-  inventoryLocationDetails            InventoryLocationDetail[]
-  inventoryMovements                  InventoryMovement[]
   sourceInventoryTransferDetails      InventoryTransferDetail[]   @relation("InventoryTransferSourceLocation")
   destinationInventoryTransferDetails InventoryTransferDetail[]   @relation("InventoryTransferDestinationLocation")
   inventoryAdjustmentDetails          InventoryAdjustmentDetail[]
@@ -1739,20 +1737,21 @@ model InventoryLot {
 }
 
 model InventoryLocationDetail {
-  id             Int          @id @default(autoincrement()) @db.UnsignedInt
-  companyId      Int          @map("company_id") @db.UnsignedInt
-  inventoryLotId Int          @map("inventory_lot_id") @db.UnsignedInt
-  locationId     Int          @map("location_id") @db.UnsignedInt
-  quantity       Decimal      @default(0) @db.Decimal(18, 4)
-  createdAt      DateTime     @default(now()) @map("created_at") @db.DateTime(3)
-  updatedAt      DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
-  company        Company      @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  inventoryLot   InventoryLot @relation(fields: [inventoryLotId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
-  location       Location     @relation(fields: [locationId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  id                  Int               @id @default(autoincrement()) @db.UnsignedInt
+  companyId           Int               @map("company_id") @db.UnsignedInt
+  inventoryLotId      Int               @map("inventory_lot_id") @db.UnsignedInt
+  inventoryLocationId Int               @map("inventory_location_id") @db.UnsignedInt
+  quantity            Decimal           @default(0) @db.Decimal(18, 4)
+  createdAt           DateTime          @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt           DateTime          @updatedAt @map("updated_at") @db.DateTime(3)
+  company             Company           @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  inventoryLot        InventoryLot      @relation(fields: [inventoryLotId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  inventoryLocation   InventoryLocation @relation(fields: [inventoryLocationId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
 
-  @@unique([companyId, inventoryLotId, locationId], map: "inventory_location_details_lot_location_key")
+  @@unique([companyId, inventoryLotId, inventoryLocationId], map: "inventory_location_details_lot_inventory_location_key")
   @@unique([id, companyId], map: "inventory_location_details_id_company_key")
-  @@index([companyId, locationId], map: "inventory_location_details_location_idx")
+  @@index([companyId, inventoryLocationId], map: "inventory_location_details_inventory_location_idx")
+  @@index([inventoryLocationId, companyId], map: "inventory_location_details_inventory_location_company_idx")
   @@map("inventory_location_details")
 }
 
@@ -1763,7 +1762,8 @@ model InventoryMovement {
   productId            Int                    @map("product_id") @db.UnsignedInt
   inventoryLotId       Int                    @map("inventory_lot_id") @db.UnsignedInt
   warehouseId          Int                    @map("warehouse_id") @db.UnsignedInt
-  locationId           Int?                   @map("location_id") @db.UnsignedInt
+  /// Nulo = zona lógica de recepción del almacén (mercancía aún sin ubicar).
+  inventoryLocationId  Int?                   @map("inventory_location_id") @db.UnsignedInt
   movementType         InventoryMovementType  @map("movement_type")
   movementDate         DateTime               @map("movement_date") @db.DateTime(3)
   quantityIn           Decimal                @default(0) @map("quantity_in") @db.Decimal(18, 4)
@@ -1780,7 +1780,7 @@ model InventoryMovement {
   product              Product                @relation(fields: [productId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
   inventoryLot         InventoryLot           @relation(fields: [inventoryLotId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
   warehouse            Warehouse              @relation(fields: [warehouseId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
-  location             Location?              @relation(fields: [locationId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  inventoryLocation    InventoryLocation?     @relation(fields: [inventoryLocationId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
   confirmedBy          User                   @relation("InventoryMovementConfirmedBy", fields: [confirmedByUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   reversalOf           InventoryMovement?     @relation("InventoryMovementReversal", fields: [reversalOfMovementId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   reversals            InventoryMovement[]    @relation("InventoryMovementReversal")
@@ -1789,7 +1789,8 @@ model InventoryMovement {
   @@unique([reversalOfMovementId], map: "inventory_movements_reversal_unique")
   @@index([companyId, productId, movementDate], map: "inventory_movements_product_date_idx")
   @@index([companyId, inventoryLotId, movementDate], map: "inventory_movements_lot_date_idx")
-  @@index([companyId, warehouseId, locationId, movementDate], map: "inventory_movements_location_date_idx")
+  @@index([companyId, warehouseId, inventoryLocationId, movementDate], map: "inventory_movements_inventory_location_date_idx")
+  @@index([inventoryLocationId, companyId], map: "inventory_movements_inventory_location_company_idx")
   @@index([companyId, referenceType, referenceId], map: "inventory_movements_reference_idx")
   @@index([confirmedByUserId], map: "inventory_movements_confirmed_by_idx")
   @@map("inventory_movements")
@@ -2232,19 +2233,21 @@ model VehicleLocation {
 
 /// ERS v1.1 §6.9.9.2 — catálogo unificado de ubicaciones de inventario.
 /// Exactamente una referencia: locationId (WAREHOUSE) o vehicleLocationId (VEHICLE),
-/// garantizado por un CHECK en la migración. Las filas WAREHOUSE se rellenan en la Etapa 2.
+/// garantizado por un CHECK en la migración. Cada `location` tiene su fila WAREHOUSE (Etapa 2).
 model InventoryLocation {
-  id                Int                   @id @default(autoincrement()) @db.UnsignedInt
-  companyId         Int                   @map("company_id") @db.UnsignedInt
-  locationType      InventoryLocationType @map("location_type")
-  locationId        Int?                  @map("location_id") @db.UnsignedInt
-  vehicleLocationId Int?                  @map("vehicle_location_id") @db.UnsignedInt
-  isActive          Boolean               @default(true) @map("is_active")
-  createdAt         DateTime              @default(now()) @map("created_at") @db.DateTime(3)
-  updatedAt         DateTime              @updatedAt @map("updated_at") @db.DateTime(3)
-  company           Company               @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  location          Location?             @relation(fields: [locationId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
-  vehicleLocation   VehicleLocation?      @relation(fields: [vehicleLocationId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
+  id                Int                       @id @default(autoincrement()) @db.UnsignedInt
+  companyId         Int                       @map("company_id") @db.UnsignedInt
+  locationType      InventoryLocationType     @map("location_type")
+  locationId        Int?                      @map("location_id") @db.UnsignedInt
+  vehicleLocationId Int?                      @map("vehicle_location_id") @db.UnsignedInt
+  isActive          Boolean                   @default(true) @map("is_active")
+  createdAt         DateTime                  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime                  @updatedAt @map("updated_at") @db.DateTime(3)
+  company           Company                   @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  location          Location?                 @relation(fields: [locationId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
+  vehicleLocation   VehicleLocation?          @relation(fields: [vehicleLocationId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
+  balances          InventoryLocationDetail[]
+  movements         InventoryMovement[]
 
   @@unique([locationId, companyId], map: "inventory_locations_location_company_key")
   @@unique([vehicleLocationId, companyId], map: "inventory_locations_vehicle_location_company_key")

@@ -49,10 +49,15 @@ async function seedCompanyCatalogs(client, company, address, measurementUnit) {
       update: { branchId: branch.id, warehouseCategoryId: warehouseCategory.id, isActive: true },
     });
     for (let position = 1; position <= 4; position += 1) {
-      await client.location.upsert({
+      const location = await client.location.upsert({
         where: { companyId_warehouseId_code: { companyId: company.id, warehouseId: warehouse.id, code: `A01${warehouse.locationSeparator}R01${warehouse.locationSeparator}N01${warehouse.locationSeparator}P0${position}` } },
         create: { companyId: company.id, warehouseId: warehouse.id, code: `A01${warehouse.locationSeparator}R01${warehouse.locationSeparator}N01${warehouse.locationSeparator}P0${position}`, aisle: 'A01', rack: 'R01', level: 'N01', position: `P0${position}`, capacity: 500, capacityUnit: 'UNITS', notes: 'Ubicación de demostración' },
         update: { isActive: true, capacity: 500 },
+      });
+      await client.inventoryLocation.upsert({
+        where: { locationId_companyId: { locationId: location.id, companyId: company.id } },
+        create: { companyId: company.id, locationType: 'WAREHOUSE', locationId: location.id },
+        update: { isActive: true },
       });
     }
   }
