@@ -322,6 +322,11 @@ model User {
   requestedProductPrices           ProductPrice[]                   @relation("ProductPriceRequestedBy")
   approvedProductPrices            ProductPrice[]                   @relation("ProductPriceApprovedBy")
   rejectedProductPrices            ProductPrice[]                   @relation("ProductPriceRejectedBy")
+  salesQuotationsCreated           SalesQuotation[]                 @relation("SalesQuotationCreatedBy")
+  salesQuotationsIssued            SalesQuotation[]                 @relation("SalesQuotationIssuedBy")
+  salesQuotationsAccepted          SalesQuotation[]                 @relation("SalesQuotationAcceptedBy")
+  salesQuotationsRejected          SalesQuotation[]                 @relation("SalesQuotationRejectedBy")
+  salesQuotationsCancelled         SalesQuotation[]                 @relation("SalesQuotationCancelledBy")
 
   @@index([status], map: "users_status_idx")
   @@map("users")
@@ -666,6 +671,8 @@ model Company {
   salesSettings                         SalesSettings?
   pointsOfSale                          PointOfSale[]
   documentSequences                     DocumentSequence[]
+  salesQuotations                       SalesQuotation[]
+  salesQuotationDetails                 SalesQuotationDetail[]
 
   @@index([status, legalName], map: "companies_status_legal_name_idx")
   @@index([countryId], map: "companies_country_id_idx")
@@ -697,6 +704,7 @@ model ProductUnit {
   retaceoDetails           RetaceoDetail[]
   inventoryLotsReceived    InventoryLot[]            @relation("InventoryLotReceivedUnit")
   inventoryLotsStock       InventoryLot[]            @relation("InventoryLotStockUnit")
+  salesQuotationDetails    SalesQuotationDetail[]
 
   @@unique([companyId, code], map: "product_units_company_code_key")
   @@unique([companyId, type, name], map: "product_units_company_type_name_key")
@@ -786,6 +794,7 @@ model Product {
   inventoryMovements       InventoryMovement[]
   inventoryCostAverages    InventoryCostAverage[]
   prices                   ProductPrice[]
+  salesQuotationDetails    SalesQuotationDetail[]
 
   @@unique([uuid], map: "products_uuid_key")
   @@unique([companyId, internalCode], map: "products_company_internal_code_key")
@@ -856,6 +865,7 @@ model Branch {
   purchases                 Purchase[]
   employees                 Employee[]
   pointsOfSale              PointOfSale[]
+  salesQuotations           SalesQuotation[]
 
   @@unique([companyId, code], map: "branches_company_code_key")
   @@unique([companyId, name], map: "branches_company_name_key")
@@ -2224,6 +2234,7 @@ model Employee {
   membership             CompanyMembership?  @relation(fields: [membershipId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
   responsibleVehicles    Vehicle[]
   drivenTransfers        InventoryTransfer[]
+  salesQuotations        SalesQuotation[]
 
   @@unique([companyId, code], map: "employees_company_code_key")
   @@unique([companyId, dui], map: "employees_company_dui_key")
@@ -2390,6 +2401,7 @@ model Customer {
   contacts                CustomerContact[]
   priceListId             Int?                  @map("price_list_id") @db.UnsignedInt
   priceList               PriceList?            @relation(fields: [priceListId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  salesQuotations         SalesQuotation[]
 
   @@unique([companyId, code], map: "customers_company_code_key")
   @@unique([companyId, documentType, documentNumber], map: "customers_company_document_key")
@@ -2439,18 +2451,19 @@ enum ProductPriceStatus {
 
 /// ERS v1.1 §6.12.2
 model PriceList {
-  id            Int            @id @default(autoincrement()) @db.UnsignedInt
-  companyId     Int            @map("company_id") @db.UnsignedInt
-  code          String         @db.VarChar(50)
-  name          String         @db.VarChar(120)
-  description   String?        @db.VarChar(500)
-  isDefault     Boolean        @default(false) @map("is_default")
-  isActive      Boolean        @default(true) @map("is_active")
-  createdAt     DateTime       @default(now()) @map("created_at") @db.DateTime(3)
-  updatedAt     DateTime       @updatedAt @map("updated_at") @db.DateTime(3)
-  company       Company        @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  productPrices ProductPrice[]
-  customers     Customer[]
+  id              Int              @id @default(autoincrement()) @db.UnsignedInt
+  companyId       Int              @map("company_id") @db.UnsignedInt
+  code            String           @db.VarChar(50)
+  name            String           @db.VarChar(120)
+  description     String?          @db.VarChar(500)
+  isDefault       Boolean          @default(false) @map("is_default")
+  isActive        Boolean          @default(true) @map("is_active")
+  createdAt       DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.DateTime(3)
+  company         Company          @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  productPrices   ProductPrice[]
+  customers       Customer[]
+  salesQuotations SalesQuotation[]
 
   @@unique([companyId, code], map: "price_lists_company_code_key")
   @@unique([companyId, name], map: "price_lists_company_name_key")
@@ -2575,4 +2588,120 @@ model DocumentSequence {
   @@unique([id, companyId], map: "document_sequences_id_company_key")
   @@index([pointOfSaleId, companyId], map: "document_sequences_pos_company_idx")
   @@map("document_sequences")
+}
+
+enum SalesQuotationStatus {
+  DRAFT
+  ISSUED
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  CANCELLED
+  CONVERTED
+}
+
+enum TaxClassification {
+  TAXED
+  EXEMPT
+  NON_SUBJECT
+}
+
+/// ERS v1.1 §6.13.3 — cotización de venta (no reduce existencias).
+model SalesQuotation {
+  id                   Int                    @id @default(autoincrement()) @db.UnsignedInt
+  companyId            Int                    @map("company_id") @db.UnsignedInt
+  branchId             Int                    @map("branch_id") @db.UnsignedInt
+  code                 String                 @db.VarChar(50)
+  customerId           Int                    @map("customer_id") @db.UnsignedInt
+  priceListId          Int                    @map("price_list_id") @db.UnsignedInt
+  sellerEmployeeId     Int?                   @map("seller_employee_id") @db.UnsignedInt
+  quotationDate        DateTime               @map("quotation_date") @db.Date
+  validUntil           DateTime               @map("valid_until") @db.Date
+  intendedDocumentType SalesDocumentType      @map("intended_document_type")
+  paymentCondition     PaymentCondition       @default(CASH) @map("payment_condition")
+  creditDays           Int                    @default(0) @map("credit_days") @db.UnsignedSmallInt
+  vatRate              Decimal                @map("vat_rate") @db.Decimal(7, 4)
+  subtotal             Decimal                @default(0) @db.Decimal(18, 2)
+  discountTotal        Decimal                @default(0) @map("discount_total") @db.Decimal(18, 2)
+  taxableTotal         Decimal                @default(0) @map("taxable_total") @db.Decimal(18, 2)
+  exemptTotal          Decimal                @default(0) @map("exempt_total") @db.Decimal(18, 2)
+  nonSubjectTotal      Decimal                @default(0) @map("non_subject_total") @db.Decimal(18, 2)
+  vatTotal             Decimal                @default(0) @map("vat_total") @db.Decimal(18, 2)
+  vatWithheld          Decimal                @default(0) @map("vat_withheld") @db.Decimal(18, 2)
+  vatPerceived         Decimal                @default(0) @map("vat_perceived") @db.Decimal(18, 2)
+  total                Decimal                @default(0) @db.Decimal(18, 2)
+  status               SalesQuotationStatus   @default(DRAFT)
+  saleId               Int?                   @map("sale_id") @db.UnsignedInt
+  notes                String?                @db.Text
+  rejectionReason      String?                @map("rejection_reason") @db.Text
+  cancellationReason   String?                @map("cancellation_reason") @db.Text
+  createdByUserId      Int                    @map("created_by_user_id") @db.UnsignedInt
+  issuedByUserId       Int?                   @map("issued_by_user_id") @db.UnsignedInt
+  acceptedByUserId     Int?                   @map("accepted_by_user_id") @db.UnsignedInt
+  rejectedByUserId     Int?                   @map("rejected_by_user_id") @db.UnsignedInt
+  cancelledByUserId    Int?                   @map("cancelled_by_user_id") @db.UnsignedInt
+  issuedAt             DateTime?              @map("issued_at") @db.DateTime(3)
+  acceptedAt           DateTime?              @map("accepted_at") @db.DateTime(3)
+  rejectedAt           DateTime?              @map("rejected_at") @db.DateTime(3)
+  cancelledAt          DateTime?              @map("cancelled_at") @db.DateTime(3)
+  expiredAt            DateTime?              @map("expired_at") @db.DateTime(3)
+  createdAt            DateTime               @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt            DateTime               @updatedAt @map("updated_at") @db.DateTime(3)
+  company              Company                @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  branch               Branch                 @relation(fields: [branchId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  customer             Customer               @relation(fields: [customerId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  priceList            PriceList              @relation(fields: [priceListId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  seller               Employee?              @relation(fields: [sellerEmployeeId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  createdBy            User                   @relation("SalesQuotationCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  issuedBy             User?                  @relation("SalesQuotationIssuedBy", fields: [issuedByUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  acceptedBy           User?                  @relation("SalesQuotationAcceptedBy", fields: [acceptedByUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  rejectedBy           User?                  @relation("SalesQuotationRejectedBy", fields: [rejectedByUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  cancelledBy          User?                  @relation("SalesQuotationCancelledBy", fields: [cancelledByUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  details              SalesQuotationDetail[]
+
+  @@unique([companyId, code], map: "sales_quotations_company_code_key")
+  @@unique([id, companyId], map: "sales_quotations_id_company_key")
+  @@index([companyId, status, validUntil], map: "sales_quotations_company_status_valid_idx")
+  @@index([companyId, quotationDate], map: "sales_quotations_company_date_idx")
+  @@index([branchId, companyId], map: "sales_quotations_branch_company_idx")
+  @@index([customerId, companyId], map: "sales_quotations_customer_company_idx")
+  @@index([priceListId, companyId], map: "sales_quotations_price_list_company_idx")
+  @@index([sellerEmployeeId, companyId], map: "sales_quotations_seller_company_idx")
+  @@index([createdByUserId], map: "sales_quotations_created_by_idx")
+  @@index([issuedByUserId], map: "sales_quotations_issued_by_idx")
+  @@index([acceptedByUserId], map: "sales_quotations_accepted_by_idx")
+  @@index([rejectedByUserId], map: "sales_quotations_rejected_by_idx")
+  @@index([cancelledByUserId], map: "sales_quotations_cancelled_by_idx")
+  @@map("sales_quotations")
+}
+
+model SalesQuotationDetail {
+  id                Int               @id @default(autoincrement()) @db.UnsignedInt
+  companyId         Int               @map("company_id") @db.UnsignedInt
+  salesQuotationId  Int               @map("sales_quotation_id") @db.UnsignedInt
+  lineNumber        Int               @map("line_number") @db.UnsignedSmallInt
+  productId         Int               @map("product_id") @db.UnsignedInt
+  saleUnitId        Int               @map("sale_unit_id") @db.UnsignedInt
+  quantity          Decimal           @db.Decimal(18, 4)
+  unitPrice         Decimal           @map("unit_price") @db.Decimal(18, 6)
+  listUnitPrice     Decimal?          @map("list_unit_price") @db.Decimal(18, 6)
+  minUnitPrice      Decimal?          @map("min_unit_price") @db.Decimal(18, 6)
+  priceOverridden   Boolean           @default(false) @map("price_overridden")
+  discountPercent   Decimal           @default(0) @map("discount_percent") @db.Decimal(7, 4)
+  discountAmount    Decimal           @default(0) @map("discount_amount") @db.Decimal(18, 2)
+  taxClassification TaxClassification @default(TAXED) @map("tax_classification")
+  lineSubtotal      Decimal           @map("line_subtotal") @db.Decimal(18, 6)
+  vatAmount         Decimal           @map("vat_amount") @db.Decimal(18, 6)
+  lineTotal         Decimal           @map("line_total") @db.Decimal(18, 6)
+  notes             String?           @db.VarChar(500)
+  company           Company           @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  salesQuotation    SalesQuotation    @relation(fields: [salesQuotationId, companyId], references: [id, companyId], onDelete: Cascade, onUpdate: Cascade)
+  product           Product           @relation(fields: [productId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  saleUnit          ProductUnit       @relation(fields: [saleUnitId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([salesQuotationId, lineNumber], map: "sales_quotation_details_line_key")
+  @@index([salesQuotationId, companyId], map: "sales_quotation_details_quotation_company_idx")
+  @@index([productId, companyId], map: "sales_quotation_details_product_company_idx")
+  @@index([saleUnitId, companyId], map: "sales_quotation_details_unit_company_idx")
+  @@map("sales_quotation_details")
 }

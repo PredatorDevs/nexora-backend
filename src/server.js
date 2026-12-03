@@ -56,6 +56,9 @@ import { provisionDefaultPriceList } from './modules/pricing/default-price-list.
 import { createSalesSettingsService, provisionSalesSettings } from './modules/sales-config/sales-settings.js';
 import { createPointsOfSaleRepository } from './modules/sales-config/points-of-sale.repository.js';
 import { createPointsOfSaleService } from './modules/sales-config/points-of-sale.service.js';
+import { createSalesCatalogRepository } from './modules/sales-shared/sales-catalog.repository.js';
+import { createSalesQuotationsRepository } from './modules/sales-quotations/sales-quotations.repository.js';
+import { createSalesQuotationsService } from './modules/sales-quotations/sales-quotations.service.js';
 import { createVehiclesRepository } from './modules/vehicles/vehicles.repository.js';
 import { createVehiclesService } from './modules/vehicles/vehicles.service.js';
 import { createLocationsRepository } from './modules/locations/locations.repository.js';
@@ -208,6 +211,12 @@ const priceListsService = createPriceListsService({
   runInTransaction,
 });
 const salesSettingsService = createSalesSettingsService({ prisma, entityChangeService, runInTransaction });
+const salesQuotationsService = createSalesQuotationsService({
+  repository: createSalesQuotationsRepository(prisma),
+  catalogRepository: createSalesCatalogRepository(prisma),
+  entityChangeService,
+  runInTransaction,
+});
 const pointsOfSaleService = createPointsOfSaleService({
   repository: createPointsOfSaleRepository(prisma),
   entityChangeService,
@@ -342,6 +351,7 @@ const app = createApp({
     productPrices: productPricesService,
     salesSettings: salesSettingsService,
     pointsOfSale: pointsOfSaleService,
+    salesQuotations: salesQuotationsService,
     locations: locationsService,
     suppliers: suppliersService,
     brands: brandsService,

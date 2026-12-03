@@ -170,6 +170,15 @@ export const permissionCodes = Object.freeze([
   'points_of_sale.change_status',
   'sales_settings.read',
   'sales_settings.update',
+  'sales_quotations.read',
+  'sales_quotations.create',
+  'sales_quotations.update',
+  'sales_quotations.issue',
+  'sales_quotations.accept',
+  'sales_quotations.reject',
+  'sales_quotations.cancel',
+  'sales_quotations.convert',
+  'sales.override_price',
 ]);
 
 export const companyPermissionCodes = Object.freeze([
@@ -325,6 +334,15 @@ export const companyPermissionCodes = Object.freeze([
   'points_of_sale.change_status',
   'sales_settings.read',
   'sales_settings.update',
+  'sales_quotations.read',
+  'sales_quotations.create',
+  'sales_quotations.update',
+  'sales_quotations.issue',
+  'sales_quotations.accept',
+  'sales_quotations.reject',
+  'sales_quotations.cancel',
+  'sales_quotations.convert',
+  'sales.override_price',
 ]);
 
 const companyPermissions = new Set(companyPermissionCodes);
@@ -477,6 +495,14 @@ export const companyRoleTemplates = Object.freeze([
       'product_prices.read',
       'points_of_sale.read',
       'sales_settings.read',
+      'sales_quotations.read',
+      'sales_quotations.create',
+      'sales_quotations.update',
+      'sales_quotations.issue',
+      'sales_quotations.accept',
+      'sales_quotations.reject',
+      'sales_quotations.cancel',
+      'sales_quotations.convert',
       'product_prices.propose',
       'customer_contacts.create',
       'customer_contacts.update',
@@ -521,6 +547,7 @@ export const companyRoleTemplates = Object.freeze([
       'product_prices.read',
       'points_of_sale.read',
       'sales_settings.read',
+      'sales_quotations.read',
     ],
   },
 ]);
