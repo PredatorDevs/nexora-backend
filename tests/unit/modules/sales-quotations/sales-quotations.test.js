@@ -82,7 +82,7 @@ function setup(overrides = {}) {
   const stored = { id: 9, code: 'CV-000001', status: 'DRAFT', updatedAt, details: [], customer: taxpayer, intendedDocumentType: 'CCF', validUntil: new Date('2026-12-20T00:00:00Z') };
   const repository = {
     expireOverdue: vi.fn(), find: vi.fn().mockResolvedValue(stored),
-    findCustomer: vi.fn().mockResolvedValue(taxpayer), findBranch: vi.fn().mockResolvedValue({ id: 1, isActive: true }),
+    findCustomer: vi.fn().mockResolvedValue(taxpayer), findBranch: vi.fn().mockResolvedValue({ id: 1, status: 'ACTIVE' }),
     findDefaultPriceList: vi.fn().mockResolvedValue({ id: 3 }), findPriceList: vi.fn().mockResolvedValue({ id: 3, isActive: true }),
     findSeller: vi.fn(), findProducts: vi.fn().mockResolvedValue([{ id: 7, internalCode: 'P-7', isActive: true, saleUnitId: 2 }]),
     create: vi.fn().mockImplementation((data, details) => ({ id: 9, ...data, details })),

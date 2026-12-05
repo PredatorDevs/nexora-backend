@@ -33,7 +33,7 @@ describe('points of sale service', () => {
   let service;
   beforeEach(() => {
     repository = {
-      findBranch: vi.fn().mockResolvedValue({ id: 1, isActive: true }),
+      findBranch: vi.fn().mockResolvedValue({ id: 1, status: 'ACTIVE' }),
       findWarehouse: vi.fn().mockResolvedValue({ id: 4, branchId: 1, isActive: true }),
       create: vi.fn().mockImplementation((companyId, data) => ({ id: 9, companyId, ...data })),
       find: vi.fn().mockResolvedValue({ id: 9, branchId: 1, defaultWarehouseId: 4, updatedAt }),

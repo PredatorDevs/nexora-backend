@@ -95,7 +95,7 @@ function setup({ sale = {}, repo = {} } = {}) {
     ...inventoryRepository(),
     lock: vi.fn().mockResolvedValue(stored), find: vi.fn().mockResolvedValue(stored),
     findCustomer: vi.fn().mockResolvedValue(taxpayer),
-    findPointOfSale: vi.fn().mockResolvedValue({ id: 2, branchId: 1, isActive: true, branch: { isActive: true }, mhEstablishmentCode: 'M001', mhPointOfSaleCode: 'P001', defaultWarehouseId: 3 }),
+    findPointOfSale: vi.fn().mockResolvedValue({ id: 2, branchId: 1, isActive: true, branch: { status: 'ACTIVE' }, mhEstablishmentCode: 'M001', mhPointOfSaleCode: 'P001', defaultWarehouseId: 3 }),
     findDefaultPriceList: vi.fn().mockResolvedValue({ id: 3 }), findPriceList: vi.fn().mockResolvedValue({ id: 3, isActive: true }),
     findProducts: vi.fn().mockResolvedValue([{ id: 7, internalCode: 'P-7', name: 'Producto', isActive: true, saleUnitId: 2 }]),
     findWarehouse: vi.fn().mockResolvedValue({ id: 3, branchId: 1, isActive: true }),

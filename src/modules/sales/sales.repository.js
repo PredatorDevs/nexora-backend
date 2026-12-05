@@ -82,7 +82,7 @@ export function createSalesRepository(prisma) {
     findPointOfSale(companyId, id, client = prisma) {
       return client.pointOfSale.findFirst({
         where: { id, companyId },
-        select: { id: true, branchId: true, isActive: true, mhEstablishmentCode: true, mhPointOfSaleCode: true, defaultWarehouseId: true, branch: { select: { isActive: true } } },
+        select: { id: true, branchId: true, isActive: true, mhEstablishmentCode: true, mhPointOfSaleCode: true, defaultWarehouseId: true, branch: { select: { status: true } } },
       });
     },
     findPriceList(companyId, id, client = prisma) {

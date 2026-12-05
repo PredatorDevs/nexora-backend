@@ -90,7 +90,7 @@ export async function seedDemoSales(client, { company, address, ownerUserId }) {
       data: {
         companyId, branchId: branch.id, code: `PV-DEMO-${index + 1}`, name: `Caja ${index + 1}`,
         mhEstablishmentCode: index === 0 ? 'M001' : 'S002', mhPointOfSaleCode: 'P001', defaultWarehouseId: warehouses[index].id,
-        documentSequences: { create: defaultSequenceTypes.map((documentType) => ({ companyId, documentType })) },
+        documentSequences: { create: defaultSequenceTypes.map((documentType) => ({ documentType })) },
       },
     });
   }

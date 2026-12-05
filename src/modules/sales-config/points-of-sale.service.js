@@ -33,7 +33,7 @@ export function createPointsOfSaleService({ repository, entityChangeService, run
       repository.findBranch(companyId, branchId, client),
       repository.findWarehouse(companyId, defaultWarehouseId, client),
     ]);
-    if (!branch || !branch.isActive) throw invalid('An active branch is required.', ['branchId']);
+    if (!branch || branch.status !== 'ACTIVE') throw invalid('An active branch is required.', ['branchId']);
     if (!warehouse || !warehouse.isActive) throw invalid('An active warehouse is required.', ['defaultWarehouseId']);
     if (warehouse.branchId !== branchId) throw invalid('The default warehouse must belong to the point of sale branch.', ['defaultWarehouseId']);
   }

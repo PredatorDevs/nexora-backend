@@ -61,7 +61,7 @@ export function createSalesQuotationsRepository(prisma) {
       return client.customer.findFirst({ where: { id, companyId }, select: customerSelect });
     },
     findBranch(companyId, id, client = prisma) {
-      return client.branch.findFirst({ where: { id, companyId }, select: { id: true, isActive: true } });
+      return client.branch.findFirst({ where: { id, companyId }, select: { id: true, status: true } });
     },
     findPriceList(companyId, id, client = prisma) {
       return client.priceList.findFirst({ where: { id, companyId }, select: { id: true, isActive: true } });

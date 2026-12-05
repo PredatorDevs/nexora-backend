@@ -2,7 +2,7 @@ const select = {
   id: true, companyId: true, branchId: true, code: true, name: true,
   mhEstablishmentCode: true, mhPointOfSaleCode: true, defaultWarehouseId: true,
   isActive: true, createdAt: true, updatedAt: true,
-  branch: { select: { id: true, code: true, name: true, isActive: true } },
+  branch: { select: { id: true, code: true, name: true, status: true } },
   defaultWarehouse: { select: { id: true, code: true, name: true, branchId: true, isActive: true } },
 };
 const sequenceSelect = { id: true, companyId: true, pointOfSaleId: true, documentType: true, nextNumber: true, prefix: true, updatedAt: true };
@@ -26,14 +26,14 @@ export function createPointsOfSaleRepository(prisma) {
       return client.pointOfSale.findFirst({ where: { id, companyId }, select });
     },
     findBranch(companyId, id, client = prisma) {
-      return client.branch.findFirst({ where: { id, companyId }, select: { id: true, isActive: true } });
+      return client.branch.findFirst({ where: { id, companyId }, select: { id: true, status: true } });
     },
     findWarehouse(companyId, id, client = prisma) {
       return client.warehouse.findFirst({ where: { id, companyId }, select: { id: true, branchId: true, isActive: true } });
     },
     create(companyId, data, sequenceTypes, client = prisma) {
       return client.pointOfSale.create({
-        data: { companyId, ...data, documentSequences: { create: sequenceTypes.map((documentType) => ({ companyId, documentType })) } },
+        data: { companyId, ...data, documentSequences: { create: sequenceTypes.map((documentType) => ({ documentType })) } },
         select,
       });
     },

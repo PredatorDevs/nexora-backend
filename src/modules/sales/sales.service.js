@@ -79,7 +79,7 @@ export function createSalesService({
     ]);
     if (!customer) throw notFound('customer');
     if (!customer.isActive) throw invalid('An inactive customer cannot be used in new sales (RN-CLI-004).', ['customerId']);
-    if (!pointOfSale || !pointOfSale.isActive || !pointOfSale.branch.isActive) throw invalid('An active point of sale is required.', ['pointOfSaleId']);
+    if (!pointOfSale || !pointOfSale.isActive || pointOfSale.branch.status !== 'ACTIVE') throw invalid('An active point of sale is required.', ['pointOfSaleId']);
     const priceListId = header.priceListId ?? customer.priceListId ?? (await repository.findDefaultPriceList(companyId, client))?.id;
     const priceList = priceListId ? await repository.findPriceList(companyId, priceListId, client) : null;
     if (!priceList || !priceList.isActive) throw invalid('An active price list is required.', ['priceListId']);

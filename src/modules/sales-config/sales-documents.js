@@ -29,6 +29,6 @@ export async function reserveDocumentNumber(client, companyId, pointOfSaleId, do
     message: `The point of sale has no ${documentType} sequence configured.`,
   });
   const number = BigInt(rows[0].nextNumber);
-  await client.documentSequence.update({ where: { id: rows[0].id }, data: { nextNumber: number + 1n } });
+  await client.documentSequence.update({ where: { id: Number(rows[0].id) }, data: { nextNumber: number + 1n } });
   return number;
 }
